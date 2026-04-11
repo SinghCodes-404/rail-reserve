@@ -144,12 +144,12 @@ async function getChart(req, res) {
                 waitlist: result.waitlist || [],
                 generatedAt: new Date().toISOString(),
                 stats: {
-                    confirmedCount: (result.confirmed || []).length,
-                    racCount: (result.rac || []).length,
-                    waitlistCount: (result.waitlist || []).length,
-                    totalBookings: (result.confirmed || []).length +
-                                  (result.rac || []).length +
-                                  (result.waitlist || []).length
+                    confirmedOccupied: (result.confirmed || []).filter(b => b.occupied).length,
+                    confirmedTotal: 32,
+                    racOccupied: (result.rac || []).length,
+                    racTotal: 18,
+                    wlOccupied: (result.waitlist || []).length,
+                    wlTotal: 10
                 }
             });
         } else {
