@@ -1,0 +1,40 @@
+# Build artifacts
+bin/
+build/
+*.o
+*.out
+*.a
+*.so
+*.exe
+
+# IDE & Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+.project
+.cproject
+*.sublime-workspace
+tags
+TAGS
+
+# Compiler generated
+*.d
+*.s
+CMakeFiles/
+CMakeCache.txt
+
+# Dependency directories
+/deps/
+
+# Debug
+*.dSYM/
+*.su
+*.gch
+*.plt
+
+# OS
+Thumbs.db
+*.log

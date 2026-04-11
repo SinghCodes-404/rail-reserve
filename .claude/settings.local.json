@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make clean:*)",
+      "Bash(make)",
+      "Bash(./bin/railway --server)",
+      "Bash(python3 -m json.tool)"
+    ]
+  }
+}

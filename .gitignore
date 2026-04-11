@@ -1,0 +1,24 @@
+# Build artifacts
+core/bin/
+core/build/
+core/*.o
+
+# Runtime data
+bookings.dat
+core/data/train_data.txt
+
+# Node.js
+api/node_modules/
+frontend/node_modules/
+package-lock.json
+
+# Editor
+.vscode/
+.DS_Store
+*.swp
+*.swo
+*~
+
+# Environment
+.env
+.env.local

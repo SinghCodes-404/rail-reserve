@@ -1,0 +1,347 @@
+### Railway Reservation API - REST Client Test File
+### Works with VS Code REST Client extension
+### Install: ext install humao.rest-client
+### Usage: Click "Send Request" above each request
+
+### Configuration
+@baseUrl = http://localhost:3001
+@contentType = application/json
+
+###############################################################################
+# HEALTH CHECK
+###############################################################################
+
+### Health Check - Verify API and Engine are running
+GET @baseUrl/health
+
+###############################################################################
+# BOOKING OPERATIONS
+###############################################################################
+
+### Book a confirmed ticket (available berth)
+POST @baseUrl/api/booking/book
+Content-Type: @contentType
+
+{
+  "name": "Rahul Sharma",
+  "age": 28,
+  "gender": "M",
+  "preference": "LOWER"
+}
+
+###
+
+### Book a senior citizen (preference: UPPER → LOWER)
+POST @baseUrl/api/booking/book
+Content-Type: @contentType
+
+{
+  "name": "Suresh Kumar",
+  "age": 65,
+  "gender": "M",
+  "preference": "UPPER"
+}
+
+###
+
+### Book with middle preference
+POST @baseUrl/api/booking/book
+Content-Type: @contentType
+
+{
+  "name": "Priya Verma",
+  "age": 35,
+  "gender": "F",
+  "preference": "MIDDLE"
+}
+
+###
+
+### Book a ticket (invalid: name too short)
+POST @baseUrl/api/booking/book
+Content-Type: @contentType
+
+{
+  "name": "A",
+  "age": 28,
+  "gender": "M",
+  "preference": "LOWER"
+}
+
+###
+
+### Book a ticket (invalid: age out of range)
+POST @baseUrl/api/booking/book
+Content-Type: @contentType
+
+{
+  "name": "John Doe",
+  "age": 150,
+  "gender": "M",
+  "preference": "LOWER"
+}
+
+###
+
+### Book a ticket (invalid: gender)
+POST @baseUrl/api/booking/book
+Content-Type: @contentType
+
+{
+  "name": "John Doe",
+  "age": 28,
+  "gender": "X",
+  "preference": "LOWER"
+}
+
+###
+
+### Book a ticket (invalid: preference)
+POST @baseUrl/api/booking/book
+Content-Type: @contentType
+
+{
+  "name": "John Doe",
+  "age": 28,
+  "gender": "M",
+  "preference": "WINDOW"
+}
+
+###############################################################################
+# STATUS QUERIES
+###############################################################################
+
+### Get PNR Status (replace 123456 with actual PNR from booking response)
+GET @baseUrl/api/status/status/123456
+
+###
+
+### Get PNR Status (invalid: PNR not found)
+GET @baseUrl/api/status/status/999999
+
+###
+
+### Get full train chart (all confirmed, RAC, waitlist passengers)
+GET @baseUrl/api/status/chart
+
+###
+
+### Get availability summary (occupancy rates and capacity info)
+GET @baseUrl/api/status/summary
+
+###############################################################################
+# CANCELLATION
+###############################################################################
+
+### Cancel a ticket (replace 123456 with actual PNR)
+DELETE @baseUrl/api/booking/cancel/123456
+
+###
+
+### Cancel a ticket (invalid: PNR not found)
+DELETE @baseUrl/api/booking/cancel/999999
+
+###
+
+### Cancel a ticket (invalid: PNR format - too short)
+DELETE @baseUrl/api/booking/cancel/12345
+
+###############################################################################
+# ERROR CASES
+###############################################################################
+
+### 404 - Undefined route
+GET @baseUrl/undefined-route
+
+###
+
+### POST to undefined endpoint
+POST @baseUrl/api/invalid/endpoint
+Content-Type: @contentType
+
+{
+  "test": "data"
+}
+
+###############################################################################
+# ADVANCED SCENARIOS
+###############################################################################
+
+### Scenario 1: Book multiple tickets then check chart
+# Step 1: Book first ticket
+POST @baseUrl/api/booking/book
+Content-Type: @contentType
+
+{
+  "name": "Alice Johnson",
+  "age": 32,
+  "gender": "F",
+  "preference": "LOWER"
+}
+
+###
+
+# Step 2: Book second ticket
+POST @baseUrl/api/booking/book
+Content-Type: @contentType
+
+{
+  "name": "Bob Wilson",
+  "age": 45,
+  "gender": "M",
+  "preference": "MIDDLE"
+}
+
+###
+
+# Step 3: Get chart to see both bookings
+GET @baseUrl/api/status/chart
+
+###
+
+# Step 4: Get summary to see occupancy
+GET @baseUrl/api/status/summary
+
+###
+
+### Scenario 2: Cancel and check promotions
+# Note: After cancelling a confirmed booking, RAC passengers may be promoted
+# Step 1: Cancel the first ticket (replace PNR from Step 1)
+DELETE @baseUrl/api/booking/cancel/123456
+
+###
+
+# Step 2: Get chart to see if promotions happened
+GET @baseUrl/api/status/chart
+
+###
+
+### Scenario 3: Fill berths then test RAC assignment
+# To fully test this, book 40 passengers to fill berths (LOWER, MIDDLE, UPPER)
+# Then the 41st booking should go to RAC instead of confirmed
+
+POST @baseUrl/api/booking/book
+Content-Type: @contentType
+
+{
+  "name": "Charlie Brown",
+  "age": 50,
+  "gender": "M",
+  "preference": "LOWER"
+}
+
+###
+
+# If berths are full, this should be RAC
+POST @baseUrl/api/booking/book
+Content-Type: @contentType
+
+{
+  "name": "Diana Prince",
+  "age": 30,
+  "gender": "F",
+  "preference": "UPPER"
+}
+
+###
+
+# Check the status
+GET @baseUrl/api/status/chart
+
+###############################################################################
+# BATCH OPERATIONS
+###############################################################################
+
+### Book 5 tickets quickly (copy-paste this 5 times, change name each time)
+POST @baseUrl/api/booking/book
+Content-Type: @contentType
+
+{
+  "name": "Passenger One",
+  "age": 25,
+  "gender": "M",
+  "preference": "LOWER"
+}
+
+###
+
+POST @baseUrl/api/booking/book
+Content-Type: @contentType
+
+{
+  "name": "Passenger Two",
+  "age": 30,
+  "gender": "F",
+  "preference": "MIDDLE"
+}
+
+###
+
+POST @baseUrl/api/booking/book
+Content-Type: @contentType
+
+{
+  "name": "Passenger Three",
+  "age": 35,
+  "gender": "M",
+  "preference": "UPPER"
+}
+
+###
+
+POST @baseUrl/api/booking/book
+Content-Type: @contentType
+
+{
+  "name": "Passenger Four",
+  "age": 40,
+  "gender": "F",
+  "preference": "LOWER"
+}
+
+###
+
+POST @baseUrl/api/booking/book
+Content-Type: @contentType
+
+{
+  "name": "Passenger Five",
+  "age": 45,
+  "gender": "M",
+  "preference": "MIDDLE"
+}
+
+###
+
+# Then check the chart
+GET @baseUrl/api/status/chart
+
+###############################################################################
+# NOTES FOR TESTING
+###############################################################################
+
+# 1. Replace PNR values (123456) with actual PNRs from booking responses
+#
+# 2. The API requires:
+#    - C++ engine compiled and running at ../core/bin/railway
+#    - Node.js API started with: npm start (default port 3001)
+#
+# 3. Expected status codes:
+#    - 201: Booking successful
+#    - 200: Query successful or cancellation successful
+#    - 400: Validation error
+#    - 404: PNR not found or route not found
+#    - 503: Engine unavailable/timeout
+#
+# 4. Capacity limits:
+#    - Berths: 40 (3 types: LOWER, MIDDLE, UPPER - ~13 each)
+#    - RAC: 18 (Railway Assistance Center)
+#    - Waitlist: 10
+#
+# 5. To clear all bookings, restart the API: npm start
+#    (Engine state is in-memory)
+#
+# 6. Response timestamps are ISO 8601 format
+#
+# 7. Promotions happen automatically when a confirmed passenger cancels
+#    (RAC → Confirmed, Waitlist → RAC)
