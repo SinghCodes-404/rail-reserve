@@ -30,6 +30,8 @@ require('dotenv').config();
 
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
 const engineService = require('./services/engineService');
 const requestLogger = require('./middleware/requestLogger');
 const errorHandler = require('./middleware/errorHandler');
@@ -37,6 +39,7 @@ const errorHandler = require('./middleware/errorHandler');
 // Route imports
 const bookingRouter = require('./routes/booking');
 const statusRouter = require('./routes/status');
+const adminRouter = require('./routes/admin');
 
 // Initialize Express app
 const app = express();
@@ -44,17 +47,42 @@ const app = express();
 // Configuration from environment
 const PORT = process.env.PORT || 3001;
 const NODE_ENV = process.env.NODE_ENV || 'development';
+const ALLOWED_ORIGIN = process.env.CORS_ORIGIN || 'http://localhost:5173';
 
 /**
  * Middleware Configuration
  * ========================
  */
 
-// CORS middleware - Allow all origins in development
-if (NODE_ENV === 'development') {
-  app.use(cors());
-  console.log('[Server] CORS enabled for development');
-}
+// Security headers (helmet)
+app.use(helmet());
+
+// CORS middleware — whitelist only the known frontend origin
+const corsOptions = {
+  origin: ALLOWED_ORIGIN,
+  methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type'],
+};
+app.use(cors(corsOptions));
+console.log(`[Server] CORS restricted to: ${ALLOWED_ORIGIN}`);
+
+// Rate limiting — booking operations (stricter)
+const bookingLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,  // 15 minutes
+  max: 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests, please try again later' }
+});
+
+// Rate limiting — read operations (relaxed)
+const readLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests, please try again later' }
+});
 
 // JSON body parser middleware
 app.use(express.json());
@@ -67,21 +95,48 @@ app.use(requestLogger);
  * ====================
  */
 
-// Health check endpoint
-app.get('/health', (req, res) => {
-  res.status(200).json({
-    status: 'ok',
-    engine: 'running',
-    timestamp: new Date().toISOString(),
-    environment: NODE_ENV
-  });
+// Health check endpoint — pings the C++ engine to verify it's alive
+app.get('/health', async (req, res) => {
+  try {
+    const summary = await engineService.getSummary();
+    if (summary.success) {
+      res.status(200).json({
+        status: 'ok',
+        engine: 'running',
+        availability: {
+          availableBerths: summary.availableBerths,
+          racOccupied: summary.racOccupied,
+          wlOccupied: summary.wlOccupied
+        },
+        timestamp: new Date().toISOString(),
+        environment: NODE_ENV
+      });
+    } else {
+      res.status(503).json({
+        status: 'degraded',
+        engine: 'error',
+        error: summary.error,
+        timestamp: new Date().toISOString()
+      });
+    }
+  } catch (err) {
+    res.status(503).json({
+      status: 'down',
+      engine: 'unreachable',
+      error: err.message,
+      timestamp: new Date().toISOString()
+    });
+  }
 });
 
 // Booking routes (POST /book, DELETE /cancel/:pnr)
-app.use('/api/booking', bookingRouter);
+app.use('/api/booking', bookingLimiter, bookingRouter);
 
 // Status routes (GET /status/:pnr, GET /chart, GET /summary)
-app.use('/api/status', statusRouter);
+app.use('/api/status', readLimiter, statusRouter);
+
+// Admin routes (POST /reset)
+app.use('/api/admin', bookingLimiter, adminRouter);
 
 // 404 handler for undefined routes
 app.use((req, res) => {
@@ -143,6 +198,7 @@ async function startServer() {
       console.log('║   - GET    /api/status/chart           (get train chart)   ║');
       console.log('║   - GET    /api/status/summary         (get availability)  ║');
       console.log('║   - GET    /health                     (health check)      ║');
+      console.log('║   - POST   /api/admin/reset            (reset all state)   ║');
       console.log('║                                                            ║');
       console.log('╚════════════════════════════════════════════════════════════╝\n');
     });

@@ -184,13 +184,18 @@ async function bookTicket(req, res) {
         // ====================================================================
 
         if (result.success) {
-            // Booking successful
-            res.status(201).json(result);
+            if (result.status === 'CONFIRMED') {
+                // Berth assigned — 201 Created
+                res.status(201).json(result);
+            } else if (result.status === 'RAC' || result.status === 'WAITLIST') {
+                // Accepted but not yet confirmed — 202 Accepted
+                res.status(202).json(result);
+            } else {
+                res.status(201).json(result);
+            }
         } else {
-            // Booking failed (e.g., all berths full, went to waitlist with error)
-            // Still a 201 if partially successful (RAC or waitlist accepted)
-            // Return 400 only if truly invalid
-            res.status(201).json(result);
+            // All lists full — booking was not accepted
+            res.status(422).json(result);
         }
 
     } catch (err) {

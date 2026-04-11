@@ -176,7 +176,7 @@ JSONCommand parseCommand(const string& line) {
  * SERVER MODE: Main JSON command loop
  * Reads JSON commands from stdin, processes them, outputs JSON responses
  */
-void runServerMode(BookingEngine* engine) {
+void runServerMode(BookingEngine*& engine) {
     string line;
     
     // Get the bookings.dat file path (same directory as binary)
@@ -424,13 +424,26 @@ void runServerMode(BookingEngine* engine) {
             cout.flush();
         }
         
+        // Action: RESET — reinitialize entire engine state (for demo/testing)
+        else if (cmd.action == "RESET") {
+            // Delete existing bookings file so the new engine starts fresh
+            std::remove(bookingFile.c_str());
+
+            // Destroy the old engine and create a fresh one
+            delete engine;
+            engine = new BookingEngine(40);
+
+            cout << "{\"success\":true,\"message\":\"System reset. All bookings cleared.\"}" << endl;
+            cout.flush();
+        }
+
         // Action: EXIT
         else if (cmd.action == "EXIT") {
             cout << "{\"success\":true,\"message\":\"Server shutting down\"}" << endl;
             cout.flush();
             break;
         }
-        
+
         // Unknown action
         else {
             cout << "{\"success\":false,\"error\":\"Unknown action: " << escapeJSON(cmd.action) << "\"}" << endl;

@@ -389,14 +389,28 @@ async function getChart() {
 
 /*
  * getSummary(): Get availability summary.
- * 
+ *
  * Output: { success, [availableBerths, racOccupied, racTotal, wlOccupied, wlTotal, error] }
  */
 async function getSummary() {
     const command = {
         action: 'SUMMARY'
     };
-    
+
+    return sendCommand(command);
+}
+
+/*
+ * resetEngine(): Clear all bookings and reinitialize engine state.
+ * For demo/testing use only.
+ *
+ * Output: { success, message }
+ */
+async function resetEngine() {
+    const command = {
+        action: 'RESET'
+    };
+
     return sendCommand(command);
 }
 
@@ -481,5 +495,6 @@ module.exports = {
     getPNRStatus,
     getChart,
     getSummary,
+    resetEngine,
     shutdown
 };
