@@ -205,6 +205,7 @@ async function getSummary(req, res) {
         // ====================================================================
 
         if (result.success) {
+            const totalCap = result.totalCapacity || 32;
             // Summary retrieved
             res.status(200).json({
                 success: true,
@@ -213,13 +214,13 @@ async function getSummary(req, res) {
                 racTotal: result.racTotal || 18,
                 wlOccupied: result.wlOccupied || 0,
                 wlTotal: result.wlTotal || 10,
-                totalCapacity: 40,
+                totalCapacity: totalCap,
                 occupancyRate: {
                     berths: {
-                        occupied: 40 - (result.availableBerths || 0),
+                        occupied: totalCap - (result.availableBerths || 0),
                         available: result.availableBerths || 0,
-                        total: 40,
-                        percentUsed: Math.round((1 - ((result.availableBerths || 0) / 40)) * 100)
+                        total: totalCap,
+                        percentUsed: Math.round((1 - ((result.availableBerths || 0) / totalCap)) * 100)
                     },
                     rac: {
                         occupied: result.racOccupied || 0,
