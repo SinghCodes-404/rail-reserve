@@ -28,6 +28,7 @@
 
 const { spawn } = require('child_process');
 const path = require('path');
+const fs = require('fs');
 
 // ============================================================================
 // GLOBAL STATE
@@ -45,17 +46,27 @@ const PROJECT_ROOT = path.join(__dirname, '../../../');
 const ENGINE_PATH = path.join(PROJECT_ROOT, 'core/bin/railway');
 const ENGINE_ARGS = ['--server'];
 
+// DATA_DIR is where bookings.dat is written.
+// In production (Docker/Fly.io), set DATA_DIR=/data (mounted volume) so data
+// survives redeployments. In development it falls back to the project root,
+// which is the existing behaviour — no local workflow change required.
+const DATA_DIR = process.env.DATA_DIR || PROJECT_ROOT;
+
 // ============================================================================
 // SPAWN AND INITIALIZE ENGINE PROCESS
 // ============================================================================
 
 function initializeEngine() {
+    // Ensure the data directory exists (important in production where /data
+    // may not exist if the volume hasn't been mounted yet on first boot)
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+
     console.log('[EngineService] Spawning C++ engine process...');
     console.log(`  Binary: ${ENGINE_PATH}`);
-    console.log(`  CWD: ${PROJECT_ROOT}`);
-    
+    console.log(`  Data dir (CWD): ${DATA_DIR}`);
+
     engineProcess = spawn(ENGINE_PATH, ENGINE_ARGS, {
-        cwd: PROJECT_ROOT,
+        cwd: DATA_DIR,
         stdio: ['pipe', 'pipe', 'pipe']  // stdin, stdout, stderr
     });
     

@@ -1,0 +1,76 @@
+# ============================================================
+# Railway Reservation System — Multi-stage Dockerfile
+# ============================================================
+#
+# Stage 1: Compile the C++ engine on Linux (gcc image)
+# Stage 2: Build the React frontend (node image)
+# Stage 3: Lean runtime image — Node.js + binary + built frontend
+#
+# The C++ binary and Node.js API run in the same container because
+# the engine is a child process communicating via stdin/stdout pipes,
+# not a separate network service.
+# ============================================================
+
+# ------------------------------------------------------------
+# Stage 1 — Compile C++ engine
+# Uses the official GCC image (Debian Bookworm) to produce a
+# Linux x86_64 binary. This stage is discarded after compilation.
+# ------------------------------------------------------------
+FROM gcc:13-bookworm AS cpp-builder
+
+WORKDIR /build/core
+COPY core/ .
+
+# Build binary → core/bin/railway
+RUN make clean && make
+
+# ------------------------------------------------------------
+# Stage 2 — Build React frontend
+# Produces the static dist/ folder. Also discarded after build.
+# ------------------------------------------------------------
+FROM node:20-alpine AS frontend-builder
+
+WORKDIR /build/frontend
+
+# Install deps first (layer cached unless package.json changes)
+COPY frontend/package*.json ./
+RUN npm ci
+
+# Copy source and build
+COPY frontend/ .
+RUN npm run build
+# Output: /build/frontend/dist/
+
+# ------------------------------------------------------------
+# Stage 3 — Production runtime
+# Lean node:alpine image with only what's needed to run.
+# ------------------------------------------------------------
+FROM node:20-alpine
+
+# libstdc++ and libgcc are required to execute the compiled C++ binary
+RUN apk add --no-cache libstdc++ libgcc
+
+WORKDIR /app
+
+# ── C++ binary ──────────────────────────────────────────────
+COPY --from=cpp-builder /build/core/bin/railway ./core/bin/railway
+RUN chmod +x ./core/bin/railway
+
+# ── Node.js API ─────────────────────────────────────────────
+# Copy package files first so this layer is cached if only source changes
+COPY api/package*.json ./api/
+RUN cd api && npm ci --omit=dev
+
+COPY api/ ./api/
+
+# ── Frontend (built static files) ───────────────────────────
+COPY --from=frontend-builder /build/frontend/dist ./frontend/dist
+
+# ── Data directory ───────────────────────────────────────────
+# bookings.dat is written here (DATA_DIR=/data env var).
+# Mount a named Fly.io volume at /data for persistence across deploys.
+RUN mkdir -p /data
+
+EXPOSE 3001
+
+CMD ["node", "api/src/server.js"]

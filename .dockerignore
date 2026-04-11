@@ -1,0 +1,35 @@
+# Dependencies — reinstalled inside Docker
+node_modules
+api/node_modules
+frontend/node_modules
+
+# Build artefacts — rebuilt inside Docker
+frontend/dist
+core/bin
+core/build
+
+# Data file — should never be baked into the image
+*.dat
+
+# Git and editor files
+.git
+.gitignore
+.claude
+
+# Old frontend (not needed)
+frontend_Old
+
+# Environment files — secrets passed via fly secrets set, not baked in
+.env
+.env.*
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Markdown docs (not needed at runtime, keeps image smaller)
+*.md

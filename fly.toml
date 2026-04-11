@@ -1,0 +1,39 @@
+# fly.toml — Fly.io configuration for Railway Reservation System
+#
+# SETUP STEPS (run once from the project root):
+#   1. fly launch --no-deploy          # creates the app, updates the 'app' name below
+#   2. fly volumes create bookings_data --region sin --size 1
+#   3. fly secrets set CORS_ORIGIN=https://<appname>.fly.dev
+#   4. fly deploy
+#   5. fly open
+
+app            = "railway-reservation"   # fly launch will update this with your chosen name
+primary_region = "sin"                  # Singapore — closest to India
+
+[build]
+  dockerfile = "Dockerfile"
+
+# Non-secret environment variables
+# CORS_ORIGIN is set via: fly secrets set CORS_ORIGIN=https://<appname>.fly.dev
+[env]
+  NODE_ENV = "production"
+  PORT     = "3001"
+  DATA_DIR = "/data"
+
+[http_service]
+  internal_port        = 3001
+  force_https          = true
+  auto_stop_machines   = "off"   # keep always-on, no cold starts for demo
+  auto_start_machines  = true
+  min_machines_running = 1
+
+[[vm]]
+  memory   = "512mb"
+  cpu_kind = "shared"
+  cpus     = 1
+
+# Persistent volume for bookings.dat
+# Created with: fly volumes create bookings_data --region sin --size 1
+[[mounts]]
+  source      = "bookings_data"
+  destination = "/data"

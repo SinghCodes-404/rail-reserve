@@ -32,6 +32,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const path = require('path');
 const engineService = require('./services/engineService');
 const requestLogger = require('./middleware/requestLogger');
 const errorHandler = require('./middleware/errorHandler');
@@ -54,8 +55,9 @@ const ALLOWED_ORIGIN = process.env.CORS_ORIGIN || 'http://localhost:5173';
  * ========================
  */
 
-// Security headers (helmet)
-app.use(helmet());
+// Security headers — CSP disabled because in production Express serves the
+// React SPA and a strict default CSP would block its scripts/styles.
+app.use(helmet({ contentSecurityPolicy: false }));
 
 // CORS middleware — whitelist only the known frontend origin
 const corsOptions = {
@@ -138,7 +140,19 @@ app.use('/api/status', readLimiter, statusRouter);
 // Admin routes (POST /reset)
 app.use('/api/admin', bookingLimiter, adminRouter);
 
-// 404 handler for undefined routes
+// In production, Express serves the built React SPA directly.
+// Static assets (JS/CSS/images) are served first; any path that isn't a
+// real file and doesn't start with /api or /health falls back to index.html
+// so that React Router handles client-side navigation.
+if (process.env.NODE_ENV === 'production') {
+  const distPath = path.join(__dirname, '../../frontend/dist');
+  app.use(express.static(distPath));
+  app.get(/^(?!\/api|\/health).*/, (_req, res) => {
+    res.sendFile(path.join(distPath, 'index.html'));
+  });
+}
+
+// 404 handler for undefined API routes
 app.use((req, res) => {
   res.status(404).json({
     error: 'Route not found',
