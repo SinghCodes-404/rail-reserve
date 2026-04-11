@@ -143,7 +143,7 @@ bool WaitlistManager::enqueue(Passenger& p) {
     // Increment passenger count
     count++;
 
-    std::cout << "[WaitlistManager] Enqueued " << p.name << " to WL Position #"
+    std::cerr << "[WaitlistManager] Enqueued " << p.name << " to WL Position #"
               << (p.wlPosition + 1) << " (WL: " << count << "/10)" << std::endl;
 
     return true;

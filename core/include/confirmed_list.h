@@ -64,6 +64,7 @@ private:
     Node* tail;               // Points to last node (Berth #totalBerths)
     int totalBerths;          // Total berths in coach (typically 40)
     int occupiedBerths;       // Current count of occupied berths
+    int confirmedCapacity;    // Non-SIDE_LOWER berths (the actual assignable confirmed count)
 
     /*
      * Helper method: Determine berth type based on berth number
@@ -171,7 +172,8 @@ public:
      * Returns: totalBerths
      * Time complexity: O(1)
      */
-    int getTotalBerths() const;
+    int getTotalBerths() const;     // confirmed (non-SIDE_LOWER) capacity
+    int getRawTotalBerths() const;  // physical berth count including SIDE_LOWER (for chart iteration)
 
     /*
      * Get passenger pointer at a specific berth number

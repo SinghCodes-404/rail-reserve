@@ -44,6 +44,7 @@
 #include "pnr_registry.h"
 #include "passenger.h"
 #include <string>
+#include <vector>
 #include <iostream>
 #include <iomanip>
 #include <deque>
@@ -89,6 +90,17 @@ private:
      * on push_back, so pointers to passengers remain valid as the collection grows.
      */
     std::deque<Passenger> passengerStore;
+
+    // Holds promotion records from the most recent cancelTicket() call.
+    // Cleared at the start of each cancellation. Read via getLastPromotions().
+    struct PromotionRecord {
+        std::string pnr;
+        std::string fromStatus;
+        std::string toStatus;
+        int berthNumber;  // set when toStatus == "CONFIRMED", else -1
+        int racSlot;      // set when toStatus == "RAC", else -1
+    };
+    std::vector<PromotionRecord> lastPromotions;
 
 public:
     /*
@@ -290,10 +302,14 @@ public:
      */
     void loadFromFile(const std::string& filename);
 
+    // Returns promotion records from the last cancelTicket() call
+    const std::vector<PromotionRecord>& getLastPromotions() const { return lastPromotions; }
+
     // ── Getters for system state (used by JSON server SUMMARY/CHART) ──
 
     int getAvailableBerths() const;
-    int getTotalBerths() const;
+    int getTotalBerths() const;        // confirmed capacity (excludes SIDE_LOWER)
+    int getRawTotalBerths() const;     // physical berth count (for CHART iteration)
     int getRACCount() const;
     int getRACCapacity() const;
     int getWLCount() const;

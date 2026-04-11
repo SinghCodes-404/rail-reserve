@@ -56,6 +56,12 @@ Node* ConfirmedList::findBerthByPreference(BerthType preference) {
 
     // Traverse list until we find match or reach end (nullptr)
     while (current != nullptr) {
+        // Skip SIDE_LOWER berths — those are RAC slots managed by RACManager,
+        // not regular confirmed berths.
+        if (current->data.type == BerthType::SIDE_LOWER) {
+            current = current->next;
+            continue;
+        }
         // Check if this berth matches preference AND is available
         if (current->data.type == preference && !current->data.isOccupied) {
             return current;  // Found! Return pointer to this node
@@ -81,6 +87,11 @@ Node* ConfirmedList::findFirstAvailable() {
     Node* current = head;
 
     while (current != nullptr) {
+        // Skip SIDE_LOWER berths — those are RAC slots, not confirmed berths
+        if (current->data.type == BerthType::SIDE_LOWER) {
+            current = current->next;
+            continue;
+        }
         // Check only if berth is available (not occupied)
         if (!current->data.isOccupied) {
             return current;  // Found an available berth
@@ -133,9 +144,9 @@ Node* ConfirmedList::findBerthByNumber(int berthNumber) {
  * Time complexity: O(totalBerths) - linear creation
  * Space complexity: O(totalBerths) - allocates totalBerths nodes
  */
-ConfirmedList::ConfirmedList(int total) 
-    : head(nullptr), tail(nullptr), totalBerths(total), occupiedBerths(0) {
-    
+ConfirmedList::ConfirmedList(int total)
+    : head(nullptr), tail(nullptr), totalBerths(total), occupiedBerths(0), confirmedCapacity(0) {
+
     // Create all berths as a doubly linked list
     for (int i = 1; i <= totalBerths; ++i) {
         // Create new node for this berth
@@ -155,10 +166,15 @@ ConfirmedList::ConfirmedList(int total)
             newNode->next = nullptr;    // New node is now the tail
             tail = newNode;             // Move tail pointer forward
         }
+        // Count non-SIDE_LOWER berths as the true confirmed capacity
+        if (getBerthType(i) != BerthType::SIDE_LOWER) {
+            confirmedCapacity++;
+        }
     }
 
-    std::cerr << "[ConfirmedList] Initialized with " << totalBerths 
-              << " berths" << std::endl;
+    std::cerr << "[ConfirmedList] Initialized with " << totalBerths
+              << " berths (" << confirmedCapacity << " confirmed, "
+              << (totalBerths - confirmedCapacity) << " SIDE_LOWER/RAC)" << std::endl;
 }
 
 // ============================================================================
@@ -377,7 +393,8 @@ void ConfirmedList::printChart() const {
 // METHOD: getAvailableCount
 // ============================================================================
 int ConfirmedList::getAvailableCount() const {
-    return totalBerths - occupiedBerths;
+    // Only count assignable (non-SIDE_LOWER) berths as "available"
+    return confirmedCapacity - occupiedBerths;
 }
 
 // ============================================================================
@@ -391,6 +408,11 @@ int ConfirmedList::getOccupiedCount() const {
 // METHOD: getTotalBerths
 // ============================================================================
 int ConfirmedList::getTotalBerths() const {
+    // Return the assignable confirmed berth count (excludes SIDE_LOWER/RAC slots)
+    return confirmedCapacity;
+}
+
+int ConfirmedList::getRawTotalBerths() const {
     return totalBerths;
 }
 

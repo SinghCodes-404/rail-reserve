@@ -247,9 +247,25 @@ void runServerMode(BookingEngine* engine) {
             } else {
                 bool cancelled = engine->cancelTicket(cmd.pnr);
                 if (cancelled) {
-                    // Save bookings to file after successful cancellation
                     engine->saveToFile(bookingFile);
-                    cout << "{\"success\":true,\"message\":\"Ticket cancelled\"}" << endl;
+
+                    // Build promotions array from cancellation result
+                    stringstream ss;
+                    ss << "{\"success\":true,\"message\":\"Ticket cancelled\",\"promotions\":[";
+                    const auto& promos = engine->getLastPromotions();
+                    for (size_t i = 0; i < promos.size(); ++i) {
+                        if (i > 0) ss << ",";
+                        ss << "{\"pnr\":\"" << promos[i].pnr << "\""
+                           << ",\"fromStatus\":\"" << promos[i].fromStatus << "\""
+                           << ",\"toStatus\":\"" << promos[i].toStatus << "\"";
+                        if (promos[i].toStatus == "CONFIRMED")
+                            ss << ",\"berthNumber\":" << promos[i].berthNumber;
+                        if (promos[i].toStatus == "RAC")
+                            ss << ",\"racSlot\":" << promos[i].racSlot;
+                        ss << "}";
+                    }
+                    ss << "]}";
+                    cout << ss.str() << endl;
                 } else {
                     cout << "{\"success\":false,\"error\":\"PNR not found\"}" << endl;
                 }
@@ -302,16 +318,19 @@ void runServerMode(BookingEngine* engine) {
             stringstream ss;
             ss << "{\"success\":true,\"confirmed\":[";
 
-            // Iterate confirmed berths
-            int totalBerths = cl->getTotalBerths();
+            // Iterate confirmed berths (skip SIDE_LOWER — those are RAC slots)
+            int rawTotal = engine->getRawTotalBerths();
             bool first = true;
-            for (int b = 1; b <= totalBerths; ++b) {
+            for (int b = 1; b <= rawTotal; ++b) {
                 // Derive berth type from number (same layout as ConfirmedList::getBerthType)
                 string bType;
                 if ((b >= 1 && b <= 8) || (b >= 25 && b <= 32)) bType = "LOWER";
                 else if (b >= 9 && b <= 16) bType = "MIDDLE";
                 else if (b >= 17 && b <= 24) bType = "UPPER";
                 else bType = "SIDE_LOWER";
+
+                // SIDE_LOWER berths are RAC slots — exclude from confirmed section
+                if (bType == "SIDE_LOWER") continue;
 
                 if (!first) ss << ",";
                 first = false;
@@ -373,7 +392,7 @@ void runServerMode(BookingEngine* engine) {
 
             ss << "],\"stats\":{"
                << "\"confirmedOccupied\":" << cl->getOccupiedCount()
-               << ",\"confirmedTotal\":" << cl->getTotalBerths()
+               << ",\"confirmedTotal\":" << cl->getTotalBerths()  // 32 (non-SIDE_LOWER)
                << ",\"racOccupied\":" << rm->getCount()
                << ",\"racTotal\":" << rm->getCapacity()
                << ",\"wlOccupied\":" << wm->getCount()

@@ -52,6 +52,7 @@ BookingEngine::~BookingEngine() {
 
 int BookingEngine::getAvailableBerths() const { return confirmedList->getAvailableCount(); }
 int BookingEngine::getTotalBerths() const { return confirmedList->getTotalBerths(); }
+int BookingEngine::getRawTotalBerths() const { return confirmedList->getRawTotalBerths(); }
 int BookingEngine::getRACCount() const { return racManager->getCount(); }
 int BookingEngine::getRACCapacity() const { return racManager->getCapacity(); }
 int BookingEngine::getWLCount() const { return waitlistManager->getCount(); }
@@ -86,12 +87,25 @@ std::string BookingEngine::bookTicket(const std::string& name, int age,
     // STEP 3: Try to book CONFIRMED berth
     // ──────────────────────────────────────────────────────────────────
     if (confirmedList->hasAvailability()) {
-        // If passenger has priority, prefer LOWER berth
+        // Priority passengers (seniors/ladies) get LOWER tried first.
+        // If no LOWER is available we fall back to their original stated preference,
+        // then to any available berth — we do NOT forcibly overwrite their preference.
         if (hasPriority) {
+            std::string originalPreference = passenger->preference;
             passenger->preference = "LOWER";
+            Berth* assignedBerth = confirmedList->assignBerth(*passenger);
+            if (assignedBerth != nullptr) {
+                pnrRegistry->registerPassenger(*passenger);
+                std::cerr << "[BookingEngine] ✓ CONFIRMED (priority→LOWER) | " << name
+                          << " → Berth #" << assignedBerth->berthNumber
+                          << " (PNR: " << passenger->pnr << ")\n";
+                return passenger->pnr;
+            }
+            // LOWER unavailable — restore original preference and fall through
+            passenger->preference = originalPreference;
         }
-        
-        // Attempt berth assignment (passes pointer to stored passenger)
+
+        // Attempt berth assignment with stated preference (or any available)
         Berth* assignedBerth = confirmedList->assignBerth(*passenger);
         
         if (assignedBerth != nullptr) {
@@ -161,6 +175,9 @@ std::string BookingEngine::bookTicket(const std::string& name, int age,
  * cancellation scenarios with cascade promotions.
  */
 bool BookingEngine::cancelTicket(const std::string& pnr) {
+    // Clear promotions from any previous cancellation
+    lastPromotions.clear();
+
     // ──────────────────────────────────────────────────────────────────
     // STEP 1: Look up passenger in registry
     // ──────────────────────────────────────────────────────────────────
@@ -207,17 +224,18 @@ bool BookingEngine::cancelTicket(const std::string& pnr) {
                 std::cerr << "  [STEP 2] Assigning berth #" << releasedBerthNumber 
                           << " (from released confirmed) to RAC passenger\n";
                 
-                // Manually find and assign the freed berth
-                // Note: We need to assign to this specific berth if possible
-                // For simplicity, use regular assignBerth which may assign any
-                // In a production system, you'd want to assign the exact freed berth
-                confirmedList->assignBerth(*racPassenger);
+                // Assign the exact berth that was freed (not just any available berth)
+                confirmedList->assignBerth(releasedBerthNumber, *racPassenger);
                 racPassenger->status = PassengerStatus::CONFIRMED;
-                
-                std::cerr << "  [STEP 2] ✓ " << racPassenger->name 
-                          << " promoted to CONFIRMED (Berth #" 
+                racPassenger->berthNumber = releasedBerthNumber;
+
+                lastPromotions.push_back({racPassenger->pnr, "RAC", "CONFIRMED",
+                                          releasedBerthNumber, -1});
+
+                std::cerr << "  [STEP 2] ✓ " << racPassenger->name
+                          << " promoted to CONFIRMED (Berth #"
                           << racPassenger->berthNumber << ")\n";
-                
+
                 // 1c. Now check if WL has passengers to promote to RAC
                 if (!waitlistManager->isEmpty()) {
                     std::cerr << "\n  [STEP 3] Waitlist queue not empty → Promote front WL to RAC\n";
@@ -232,11 +250,14 @@ bool BookingEngine::cancelTicket(const std::string& pnr) {
                         // Enqueue into RAC
                         std::cerr << "  [STEP 3] Enqueueing to RAC\n";
                         racManager->enqueue(*wlPassenger);
-                        
-                        std::cerr << "  [STEP 3] ✓ " << wlPassenger->name 
-                                  << " promoted to RAC (Slot #" 
+
+                        lastPromotions.push_back({wlPassenger->pnr, "WAITLIST", "RAC",
+                                                  -1, wlPassenger->racSlot});
+
+                        std::cerr << "  [STEP 3] ✓ " << wlPassenger->name
+                                  << " promoted to RAC (Slot #"
                                   << wlPassenger->racSlot << ")\n";
-                        
+
                         // Update WL positions for all remaining passengers
                         waitlistManager->updateWLPositions();
                         std::cerr << "  [STEP 3] ✓ Remaining WL positions renumbered\n";
@@ -245,23 +266,26 @@ bool BookingEngine::cancelTicket(const std::string& pnr) {
             }
         } else {
             std::cerr << "  [STEP 2] RAC queue is empty → No RAC promotions\n";
-            
-            // 1d. Even if RAC empty, check WL
+
+            // 1d. Even if RAC empty, check WL → promote directly to RAC
             if (!waitlistManager->isEmpty()) {
                 std::cerr << "  [STEP 3] Waitlist queue not empty → Promote front WL to RAC\n";
-                
+
                 Passenger* wlPassenger = waitlistManager->dequeue();
-                
+
                 if (wlPassenger != nullptr) {
-                    std::cerr << "  [STEP 3] Dequeued: " << wlPassenger->name 
+                    std::cerr << "  [STEP 3] Dequeued: " << wlPassenger->name
                               << " from WL Position #" << (wlPassenger->wlPosition + 1) << "\n";
-                    
+
                     racManager->enqueue(*wlPassenger);
-                    
-                    std::cerr << "  [STEP 3] ✓ " << wlPassenger->name 
-                              << " promoted to RAC (Slot #" 
+
+                    lastPromotions.push_back({wlPassenger->pnr, "WAITLIST", "RAC",
+                                              -1, wlPassenger->racSlot});
+
+                    std::cerr << "  [STEP 3] ✓ " << wlPassenger->name
+                              << " promoted to RAC (Slot #"
                               << wlPassenger->racSlot << ")\n";
-                    
+
                     waitlistManager->updateWLPositions();
                     std::cerr << "  [STEP 3] ✓ Remaining WL positions renumbered\n";
                 }
@@ -290,11 +314,14 @@ bool BookingEngine::cancelTicket(const std::string& pnr) {
                           << " from WL Position #" << (wlPassenger->wlPosition + 1) << "\n";
                 
                 racManager->enqueue(*wlPassenger);
-                
-                std::cerr << "  [STEP 2] ✓ " << wlPassenger->name 
-                          << " promoted to RAC (Slot #" 
+
+                lastPromotions.push_back({wlPassenger->pnr, "WAITLIST", "RAC",
+                                          -1, wlPassenger->racSlot});
+
+                std::cerr << "  [STEP 2] ✓ " << wlPassenger->name
+                          << " promoted to RAC (Slot #"
                           << wlPassenger->racSlot << ")\n";
-                
+
                 waitlistManager->updateWLPositions();
                 std::cerr << "  [STEP 2] ✓ Remaining WL positions renumbered\n";
             }
@@ -453,57 +480,47 @@ void BookingEngine::saveToFile(const std::string& filename) {
     
     int saved = 0;
     
-    // Save confirmed passengers from ConfirmedList
+    // Helper: write a CSV row. Name is double-quoted to handle commas within names.
+    auto writeRow = [&](Passenger* p, const std::string& status,
+                        int berthNum, int racSlot, int wlPos) {
+        file << p->pnr << ","
+             << "\"" << p->name << "\","   // quoted to survive commas in names
+             << p->age << ","
+             << p->gender << ","
+             << p->preference << ","
+             << status << ","
+             << berthNum << ","
+             << racSlot << ","
+             << wlPos << "\n";
+    };
+
+    // Save confirmed passengers from ConfirmedList (berths 1-32, SIDE_LOWER excluded)
     for (int i = 1; i <= confirmedList->getTotalBerths(); i++) {
         Passenger* p = confirmedList->getPassenger(i);
         if (p != nullptr && p->status == PassengerStatus::CONFIRMED) {
-            file << p->pnr << ","
-                 << p->name << ","
-                 << p->age << ","
-                 << p->gender << ","
-                 << p->preference << ","
-                 << "CONFIRMED,"
-                 << p->berthNumber << ","
-                 << "-1,"
-                 << "-1\n";
+            writeRow(p, "CONFIRMED", p->berthNumber, -1, -1);
             saved++;
         }
     }
-    
+
     // Save RAC passengers
     Passenger** racPassengers = racManager->getPassengers();
     int racCount = racManager->getCount();
     for (int i = 0; i < racCount; i++) {
         if (racPassengers[i] != nullptr) {
             Passenger* p = racPassengers[i];
-            file << p->pnr << ","
-                 << p->name << ","
-                 << p->age << ","
-                 << p->gender << ","
-                 << p->preference << ","
-                 << "RAC,"
-                 << "-1,"
-                 << p->racSlot << ","
-                 << "-1\n";
+            writeRow(p, "RAC", -1, p->racSlot, -1);
             saved++;
         }
     }
-    
+
     // Save waitlist passengers
     Passenger** wlPassengers = waitlistManager->getPassengers();
     int wlCount = waitlistManager->getCount();
     for (int i = 0; i < wlCount; i++) {
         if (wlPassengers[i] != nullptr) {
             Passenger* p = wlPassengers[i];
-            file << p->pnr << ","
-                 << p->name << ","
-                 << p->age << ","
-                 << p->gender << ","
-                 << p->preference << ","
-                 << "WAITLIST,"
-                 << "-1,"
-                 << "-1,"
-                 << p->wlPosition << "\n";
+            writeRow(p, "WAITLIST", -1, -1, p->wlPosition);
             saved++;
         }
     }
@@ -533,13 +550,22 @@ void BookingEngine::loadFromFile(const std::string& filename) {
     while (std::getline(file, line)) {
         if (line.empty()) continue;
         
-        // Parse CSV: pnr,name,age,gender,preference,status,berthNumber,racSlot,wlPosition
+        // Parse CSV: pnr,"name",age,gender,preference,status,berthNumber,racSlot,wlPosition
+        // Name is double-quoted to support commas within names.
         std::istringstream iss(line);
         std::string pnr, name, ageStr, gender, preference, status, berthStr, racStr, wlStr;
-        
+
         // Split by comma
         if (!std::getline(iss, pnr, ',')) continue;
-        if (!std::getline(iss, name, ',')) continue;
+
+        // Name field: may be quoted ("Last, First") — handle both quoted and unquoted
+        if (iss.peek() == '"') {
+            iss.get();  // consume opening quote
+            if (!std::getline(iss, name, '"')) continue;  // read until closing quote
+            iss.get();  // consume the comma after the closing quote
+        } else {
+            if (!std::getline(iss, name, ',')) continue;
+        }
         if (!std::getline(iss, ageStr, ',')) continue;
         if (!std::getline(iss, gender, ',')) continue;
         if (!std::getline(iss, preference, ',')) continue;
