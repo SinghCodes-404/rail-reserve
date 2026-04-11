@@ -31,11 +31,7 @@ export default function Navbar() {
 
           {/* Nav links — desktop */}
           <div className="hidden md:flex items-center gap-1">
-            {NAV_LINKS.map((link) => {
-              const isActive = link.to === '/'
-                ? location.pathname === '/'
-                : location.pathname.startsWith(link.to)
-              return (
+            {NAV_LINKS.map((link) => (
                 <NavLink
                   key={link.to}
                   to={link.to}
@@ -59,8 +55,7 @@ export default function Navbar() {
                     )
                   }}
                 </NavLink>
-              )
-            })}
+            ))}
           </div>
 
           {/* Availability + right side */}

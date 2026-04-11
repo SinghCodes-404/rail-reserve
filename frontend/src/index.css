@@ -24,6 +24,9 @@
   /* Font family */
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Code', 'Fira Code', monospace;
+
+  /* Explicit size not in default scale */
+  --spacing-13: 3.25rem;
 }
 
 /* Elevation shadows */

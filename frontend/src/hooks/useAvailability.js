@@ -7,7 +7,7 @@ export function useAvailability(intervalMs = 15000) {
   const [error, setError] = useState(null)
   const intervalRef = useRef(null)
 
-  const fetch = useCallback(async () => {
+  const load = useCallback(async () => {
     try {
       const result = await getSummary()
       setData(result)
@@ -20,10 +20,10 @@ export function useAvailability(intervalMs = 15000) {
   }, [])
 
   useEffect(() => {
-    fetch()
-    intervalRef.current = setInterval(fetch, intervalMs)
+    load()
+    intervalRef.current = setInterval(load, intervalMs)
     return () => clearInterval(intervalRef.current)
-  }, [fetch, intervalMs])
+  }, [load, intervalMs])
 
-  return { data, loading, error, refetch: fetch }
+  return { data, loading, error, refetch: load }
 }
