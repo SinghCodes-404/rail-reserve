@@ -55,6 +55,10 @@ const ALLOWED_ORIGIN = process.env.CORS_ORIGIN || 'http://localhost:5173';
  * ========================
  */
 
+// Trust the first proxy (Render.com / any reverse proxy in front of Express).
+// Required so express-rate-limit can read the real client IP from X-Forwarded-For.
+app.set('trust proxy', 1);
+
 // Security headers — CSP disabled because in production Express serves the
 // React SPA and a strict default CSP would block its scripts/styles.
 app.use(helmet({ contentSecurityPolicy: false }));
