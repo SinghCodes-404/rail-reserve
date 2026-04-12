@@ -22,7 +22,7 @@ WORKDIR /build/core
 COPY core/ .
 
 # Build binary → core/bin/railway
-RUN make clean && make
+RUN make clean && make && echo "=== Binary produced ===" && ls -lh bin/railway
 
 # ------------------------------------------------------------
 # Stage 2 — Build React frontend
@@ -54,7 +54,7 @@ WORKDIR /app
 
 # ── C++ binary ──────────────────────────────────────────────
 COPY --from=cpp-builder /build/core/bin/railway ./core/bin/railway
-RUN chmod +x ./core/bin/railway
+RUN chmod +x ./core/bin/railway && echo "=== Binary in runtime ===" && ls -lh ./core/bin/railway && file ./core/bin/railway
 
 # ── Node.js API ─────────────────────────────────────────────
 # Copy package files first so this layer is cached if only source changes
