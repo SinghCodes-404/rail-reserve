@@ -44,10 +44,15 @@ RUN npm run build
 # ------------------------------------------------------------
 # Stage 3 — Production runtime
 # node:20-slim is Debian-based (glibc), same libc as gcc:13-bookworm.
-# Alpine (musl libc) is NOT binary-compatible with glibc binaries,
-# which causes ENOENT when Node tries to spawn the C++ binary.
+# Alpine (musl libc) is NOT binary-compatible with glibc binaries.
+# Install libstdc++6: node:20-slim omits it (Node.js is statically
+# linked), but our C++ binary dynamically links against libstdc++.so.6.
 # ------------------------------------------------------------
 FROM node:20-slim
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends libstdc++6 && \
+    rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
