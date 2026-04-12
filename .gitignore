@@ -10,7 +10,7 @@ core/data/train_data.txt
 # Node.js
 api/node_modules/
 frontend/node_modules/
-package-lock.json
+# package-lock.json intentionally tracked — required for npm ci in Docker/Render builds
 
 # Editor
 .vscode/
