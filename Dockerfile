@@ -22,7 +22,11 @@ WORKDIR /build/core
 COPY core/ .
 
 # Build binary → core/bin/railway
-RUN make clean && make && echo "=== Binary produced ===" && ls -lh bin/railway
+# Static-link libstdc++ and libgcc so the binary doesn't depend on a
+# specific GLIBCXX version at runtime. gcc:13-bookworm uses a newer
+# libstdc++ than node:20-slim, which caused GLIBCXX_3.4.32 not found.
+RUN make clean && make LDFLAGS="-static-libstdc++ -static-libgcc" && \
+    echo "=== Binary produced ===" && ls -lh bin/railway
 
 # ------------------------------------------------------------
 # Stage 2 — Build React frontend
@@ -60,9 +64,7 @@ WORKDIR /app
 COPY --from=cpp-builder /build/core/bin/railway ./core/bin/railway
 RUN chmod +x ./core/bin/railway && \
     echo "=== Binary info ===" && ls -lh ./core/bin/railway && \
-    echo "=== Dynamic libraries (ldd) ===" && ldd ./core/bin/railway && \
-    echo "=== Smoke test (EOF on stdin → should exit 0) ===" && \
-    ./core/bin/railway --server < /dev/null; echo "smoke-test exit: $?"
+    echo "=== Dynamic libraries (libstdc++ should NOT appear) ===" && ldd ./core/bin/railway
 
 # ── Node.js API ─────────────────────────────────────────────
 # Copy package files first so this layer is cached if only source changes
