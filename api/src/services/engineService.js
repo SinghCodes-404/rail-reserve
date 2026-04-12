@@ -103,7 +103,14 @@ function initializeEngine() {
     engineProcess.stderr.on('data', (data) => {
         console.log('[EngineService STDERR]', data.toString().trim());
     });
-    
+
+    // Stdin error handler — without this, an EPIPE write triggers Node's
+    // "unhandled 'error' event" crash, killing the whole API. We handle
+    // the same error via the write callback in processNextCommand.
+    engineProcess.stdin.on('error', (err) => {
+        console.error('[EngineService] stdin error (handled):', err.code || err.message);
+    });
+
     console.log('[EngineService] Engine process initialized successfully');
 }
 

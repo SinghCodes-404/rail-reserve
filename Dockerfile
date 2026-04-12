@@ -58,7 +58,11 @@ WORKDIR /app
 
 # ── C++ binary ──────────────────────────────────────────────
 COPY --from=cpp-builder /build/core/bin/railway ./core/bin/railway
-RUN chmod +x ./core/bin/railway
+RUN chmod +x ./core/bin/railway && \
+    echo "=== Binary info ===" && ls -lh ./core/bin/railway && \
+    echo "=== Dynamic libraries (ldd) ===" && ldd ./core/bin/railway && \
+    echo "=== Smoke test (EOF on stdin → should exit 0) ===" && \
+    ./core/bin/railway --server < /dev/null; echo "smoke-test exit: $?"
 
 # ── Node.js API ─────────────────────────────────────────────
 # Copy package files first so this layer is cached if only source changes
