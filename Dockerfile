@@ -43,18 +43,17 @@ RUN npm run build
 
 # ------------------------------------------------------------
 # Stage 3 — Production runtime
-# Lean node:alpine image with only what's needed to run.
+# node:20-slim is Debian-based (glibc), same libc as gcc:13-bookworm.
+# Alpine (musl libc) is NOT binary-compatible with glibc binaries,
+# which causes ENOENT when Node tries to spawn the C++ binary.
 # ------------------------------------------------------------
-FROM node:20-alpine
-
-# libstdc++ and libgcc are required to execute the compiled C++ binary
-RUN apk add --no-cache libstdc++ libgcc
+FROM node:20-slim
 
 WORKDIR /app
 
 # ── C++ binary ──────────────────────────────────────────────
 COPY --from=cpp-builder /build/core/bin/railway ./core/bin/railway
-RUN chmod +x ./core/bin/railway && echo "=== Binary in runtime ===" && ls -lh ./core/bin/railway && file ./core/bin/railway
+RUN chmod +x ./core/bin/railway
 
 # ── Node.js API ─────────────────────────────────────────────
 # Copy package files first so this layer is cached if only source changes
