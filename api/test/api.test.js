@@ -77,6 +77,19 @@ test('the chart identifies passengers without giving away their PNR', async () =
   assert.ok(!JSON.stringify(chart).includes(ticket.pnr));
 });
 
+test('the live demo ends with Asha in a berth and leaves real bookings alone', async () => {
+  const { body: ticket } = await book('Real Person');
+  const { steps, follow: [asha, farah] } = (await call('GET', '/api/demo')).body;
+  const waiting = steps.find((s) => s.text.startsWith('Asha')).chart;
+  const last = steps.at(-1).chart;
+  assert.equal(waiting.rac[2].id, asha);
+  assert.ok(last.confirmed.some((b) => b.id === asha));
+  assert.ok(last.rac.some((p) => p.id === farah));
+  assert.ok(steps.every((s) => /^2[01]:[0-5]\d$/.test(s.time)));
+  const chart = (await call('GET', '/api/status/chart')).body;
+  assert.deepEqual([chart.stats.confirmedOccupied, chart.confirmed[0].id], [1, ticket.id]);
+});
+
 test('an unknown PNR gives 404', async () => {
   assert.equal((await call('GET', '/api/status/status/000000')).status, 404);
   assert.equal((await call('DELETE', '/api/booking/cancel/000000')).status, 404);

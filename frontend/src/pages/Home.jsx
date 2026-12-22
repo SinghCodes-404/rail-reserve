@@ -1,13 +1,33 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import BookingSheet from '../components/BookingSheet'
 import CancelButton from '../components/CancelButton'
 import Coach from '../components/Coach'
 import Dialog from '../components/Dialog'
 import Platform from '../components/Platform'
 import Ticket from '../components/Ticket'
+import { reducedMotion } from '../lib/motion'
 import { useMoves } from '../lib/useMoves'
 import { BERTH_TYPES, freeByType, nextPlace, titleCase } from '../lib/tickets'
 import { useRail } from '../rail'
+
+// The train pulls in once every time the site is loaded, not on every visit to
+// this page. It waits for the chart, so nobody misses it while loading.
+let arrived = false
+
+function useArrival(ready) {
+  const [arriving, setArriving] = useState(() => !arrived && !reducedMotion())
+  useEffect(() => {
+    if (!arriving || !ready) return
+    const timer = setTimeout(() => {
+      arrived = true
+      setArriving(false)
+    }, 6200)
+    return () => clearTimeout(timer)
+  }, [arriving, ready])
+  if (!arriving) return 'station'
+  return ready ? 'arriving' : 'away'
+}
 
 export default function Home() {
   const { chart, error, tickets, refresh } = useRail()
@@ -16,6 +36,7 @@ export default function Home() {
   const [openId, setOpenId] = useState(null)
   const scene = useRef(null)
   useMoves(scene)
+  const train = useArrival(chart !== null || error !== '')
 
   const mine = new Set(tickets.map((t) => t.id))
   const next = chart && nextPlace(chart)
@@ -33,6 +54,7 @@ export default function Home() {
         </div>
         <div className="offer">
           {chart && <p><b>{headline(next)}</b>{subline(next)}</p>}
+          <Link className="button plain" to="/demo">Watch a live demo</Link>
           <button onClick={() => setBooking({ type })} disabled={!chart || next.status === 'FULL'}>Book a ticket</button>
         </div>
       </section>
@@ -51,7 +73,7 @@ export default function Home() {
             ))}
           </div>
         )}
-        <Coach chart={chart} mine={mine} type={hasBerths ? type : null} onPick={(berth) => setBooking({ berth })} onOpen={setOpenId} />
+        <Coach train={train} chart={chart} mine={mine} type={hasBerths ? type : null} onPick={(berth) => setBooking({ berth })} onOpen={setOpenId} />
         <Platform chart={chart} mine={mine} onOpen={setOpenId} />
       </section>
 

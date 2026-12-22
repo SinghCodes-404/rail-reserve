@@ -22,7 +22,7 @@ function Queue({ title, note, people = [], total, position, mine, onOpen }) {
               <li key={p.id} data-who={p.id} data-place={`${title[0]} ${p[position]}`} className={mine.has(p.id) ? 'own' : ''}>
                 <Person id={p.id} gender={p.gender} />
                 <b>{p[position]}</b>
-                {mine.has(p.id)
+                {mine.has(p.id) && onOpen
                   ? <button onClick={() => onOpen(p.id)} aria-label={`Open ${p.name}'s ticket`}>You</button>
                   : <span>{p.name.split(' ')[0]}</span>}
               </li>

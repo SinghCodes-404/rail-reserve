@@ -35,6 +35,8 @@ An array indexed by berth number would make berth access O(1). The linked list i
 
 ## The site
 
+"Watch a live demo" plays one evening at the station in about a minute: the train pulls in, people book, the queues form, three passengers cancel and the train leaves. The steps come from a second copy of the C++ engine ([evening.js](api/src/evening.js)), so real bookings are not touched.
+
 | Find a ticket | My bookings |
 |---|---|
 | ![Station board showing a ticket's status](docs/find.png) | ![Tickets, one of them cancelled and torn](docs/bookings.png) |
@@ -93,6 +95,7 @@ make test
 | DELETE | `/api/booking/cancel/:pnr` | Cancels a ticket and lists who was promoted |
 | GET | `/api/status/status/:pnr` | One ticket |
 | GET | `/api/status/chart` | Every berth, and both queues in order, without PNRs |
+| GET | `/api/demo` | The steps of the live demo |
 | GET | `/api/status/summary` | Free places |
 | POST | `/api/admin/reset` | Clears all bookings |
 | POST | `/api/admin/demo` | Clears all bookings, then fills the train with made-up passengers and returns three of the tickets |

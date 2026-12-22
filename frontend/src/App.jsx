@@ -1,6 +1,7 @@
 import { NavLink, Route, Routes } from 'react-router-dom'
 import Footer from './components/Footer'
 import Notice from './components/Notice'
+import Demo from './pages/Demo'
 import FindTicket from './pages/FindTicket'
 import Home from './pages/Home'
 import MyBookings from './pages/MyBookings'
@@ -26,6 +27,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/ticket/:pnr?" element={<FindTicket />} />
           <Route path="/bookings" element={<MyBookings />} />
+          <Route path="/demo" element={<Demo />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

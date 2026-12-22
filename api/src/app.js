@@ -7,6 +7,7 @@ const morgan = require('morgan');
 const path = require('path');
 const { demoPassengers } = require('./demo');
 const { EngineError } = require('./engine');
+const { playEvening } = require('./evening');
 const { InputError, parseBooking, parsePNR } = require('./validate');
 
 const production = process.env.NODE_ENV === 'production';
@@ -27,6 +28,13 @@ const secret = randomBytes(32);
 const idOf = (pnr) => createHmac('sha256', secret).update(pnr).digest('hex').slice(0, 12);
 const withId = (ticket) => ({ ...ticket, id: idOf(ticket.pnr) });
 const publicView = ({ pnr, age, gender, ...rest }) => (pnr ? { ...rest, gender, id: idOf(pnr) } : rest);
+
+const chartView = (chart) => ({
+  ...chart,
+  confirmed: chart.confirmed.map(publicView),
+  rac: chart.rac.map(publicView),
+  waitlist: chart.waitlist.map(publicView),
+});
 
 function createApp(engine) {
   const app = express();
@@ -63,13 +71,7 @@ function createApp(engine) {
   }));
 
   app.get('/api/status/chart', route(async (req, res) => {
-    const reply = await engine.send({ action: 'CHART' });
-    res.json({
-      ...reply,
-      confirmed: reply.confirmed.map(publicView),
-      rac: reply.rac.map(publicView),
-      waitlist: reply.waitlist.map(publicView),
-    });
+    res.json(chartView(await engine.send({ action: 'CHART' })));
   }));
 
   app.get('/api/status/summary', route(async (req, res) => {
@@ -91,6 +93,14 @@ function createApp(engine) {
     // Cancelling the first one moves the other two up.
     const mine = [replies[12], replies[33], replies[51]].map(withId);
     res.json({ ...replies.at(-1), tickets: mine });
+  }));
+
+  // The same evening for every visitor, so it is played once and kept.
+  let evening = null;
+  app.get('/api/demo', route(async (req, res) => {
+    evening ??= playEvening(chartView).catch((err) => { evening = null; throw err; });
+    const { steps, follow } = await evening;
+    res.json({ steps, follow: follow.map(idOf) });
   }));
 
   app.get('/health', route(async (req, res) => {

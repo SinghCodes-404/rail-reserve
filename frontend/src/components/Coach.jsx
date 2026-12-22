@@ -1,30 +1,14 @@
-import { useEffect, useState } from 'react'
-import { reducedMotion } from '../lib/motion'
 import { BAYS, lower, shortName, titleCase } from '../lib/tickets'
 
-const SEEN_KEY = 'rail-reserve-arrived'
-
-// The train pulls in once per visit, then the side of the coach opens.
-function useArrival() {
-  const [arriving, setArriving] = useState(() => !reducedMotion() && !sessionStorage.getItem(SEEN_KEY))
-  useEffect(() => {
-    if (!arriving) return
-    const timer = setTimeout(() => {
-      sessionStorage.setItem(SEEN_KEY, 'yes')
-      setArriving(false)
-    }, 4200)
-    return () => clearTimeout(timer)
-  }, [arriving])
-  return arriving
-}
-
-export default function Coach({ chart, mine, type, onPick, onOpen }) {
-  const arriving = useArrival()
+// `train` is where the train is: away, arriving, station or leaving.
+// Without onPick and onOpen the coach is only for looking at.
+export default function Coach({ train = 'station', chart, mine, type, onPick, onOpen }) {
+  const closed = train === 'away' || train === 'arriving'
   const berths = new Map((chart?.confirmed ?? []).map((b) => [b.berthNumber, b]))
 
   return (
     <div className="track">
-      <div className={arriving ? 'train arriving' : 'train'}>
+      <div className={train === 'station' ? 'train' : `train ${train}`}>
         <Engine />
         <div className="coach">
           <div className="roof" />
@@ -44,7 +28,7 @@ export default function Coach({ chart, mine, type, onPick, onOpen }) {
                       onOpen={onOpen}
                     />
                   ))}
-                  {arriving && <div className="window" />}
+                  {closed && <div className="window" />}
                 </div>
               ))}
             </div>
@@ -65,6 +49,7 @@ function Berth({ number, berth, mine, dimmed, onPick, onOpen }) {
       <button
         className={`berth free ${dimmed ? 'dimmed' : ''}`}
         onClick={() => onPick(berth)}
+        disabled={!onPick}
         aria-label={`Book berth ${number}, ${lower(berth.berthType)}`}
       >
         <b>{number}</b><span>{titleCase(berth.berthType)}</span>
@@ -72,14 +57,15 @@ function Berth({ number, berth, mine, dimmed, onPick, onOpen }) {
     )
   }
   const own = mine.has(berth.id)
-  const Tag = own ? 'button' : 'div'
+  const opens = own && onOpen
+  const Tag = opens ? 'button' : 'div'
   return (
     <div className={`berth taken ${own ? 'own' : ''} ${dimmed ? 'dimmed' : ''}`}>
       <Tag
         data-who={berth.id}
         data-place={`berth ${number}`}
-        title={own ? `Open ${berth.name}'s ticket` : 'Booked'}
-        onClick={own ? () => onOpen(berth.id) : undefined}
+        title={opens ? `Open ${berth.name}'s ticket` : 'Booked'}
+        onClick={opens ? () => onOpen(berth.id) : undefined}
       >
         <b>{number}</b><span>{shortName(berth.name)}</span>
       </Tag>
