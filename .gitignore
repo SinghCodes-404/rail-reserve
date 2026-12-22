@@ -6,6 +6,5 @@ bookings.dat
 bookings.dat.tmp
 .env
 .env.local
-.claude/
 .vscode/
 .DS_Store
