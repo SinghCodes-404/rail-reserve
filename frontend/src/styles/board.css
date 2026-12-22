@@ -1,0 +1,42 @@
+.hall { flex: 1; padding: 34px var(--gutter) 60px; background: linear-gradient(var(--blue) 0 330px, #0000 0); }
+.hall h1 { color: #fff; }
+.board, .found { width: 100%; max-width: 860px; margin: 0 auto; }
+.board { position: relative; margin-top: 44px; padding: clamp(14px, 3vw, 30px); border-radius: 10px; background: #23272d; border: 6px solid #3a4048; box-shadow: 0 14px 30px #14233b45; color: #fff; }
+.board::before, .board::after { content: ''; position: absolute; bottom: 100%; width: 8px; height: 130px; background: #3a4048; }
+.board::before { left: 14%; }
+.board::after { right: 14%; }
+.hall { overflow: clip; }
+.board form { display: flex; align-items: center; gap: 14px; padding-bottom: 20px; margin-bottom: 18px; border-bottom: 2px solid #3a4048; }
+.board form label, .board dt { width: 92px; flex: none; color: #c6ccd4; font-size: 17px; }
+.board dl { display: grid; gap: 10px; }
+.board dl div { display: flex; align-items: center; gap: 14px; }
+.board form button { background: var(--yellow); color: var(--ink); }
+.board form button:hover { background: #ffd75a; }
+.board form button:disabled { background: #59616c; color: #d5d9de; }
+
+.flaps { display: flex; gap: 3px; perspective: 300px; }
+.flaps i {
+  position: relative; width: clamp(14px, 3.9vw, 32px); height: clamp(24px, 6vw, 46px); display: grid; place-items: center;
+  border-radius: 3px; background: linear-gradient(#0d0f12 50%, #171a1f 50%); font: 600 clamp(17px, 4.300vw, 31px)/1 var(--sign); overflow: hidden;
+}
+.flaps i::after { content: ''; position: absolute; inset: 50% 0 auto; height: 1px; background: #0d0f12b0; }
+.flaps i span { animation: flap .09s linear; }
+@keyframes flap { from { transform: rotateX(-80deg); } }
+
+.pnr-input { position: relative; border-radius: 4px; }
+.pnr-input input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: text; }
+.pnr-input i { width: clamp(28px, 8vw, 44px); height: clamp(42px, 11vw, 58px); font-size: clamp(26px, 7vw, 40px); }
+.pnr-input:focus-within { outline: 3px solid var(--yellow); outline-offset: 4px; }
+.pnr-input:focus-within .cursor { box-shadow: inset 0 -4px var(--yellow); }
+
+.found { display: grid; justify-items: start; gap: 16px; padding-top: 34px; }
+.found > p { font-size: 18px; }
+.found .ticket { max-width: 660px; animation: rise .5s 1s ease-out backwards; }
+
+@media (max-width: 1180px) { .board::before, .board::after { display: none; } }
+@media (max-width: 620px) {
+  .board form { flex-wrap: wrap; }
+  .board form label { width: 100%; margin-bottom: -8px; }
+  .board dl div { display: block; }
+  .board dt { margin-bottom: 3px; }
+}

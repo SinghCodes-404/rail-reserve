@@ -1,0 +1,28 @@
+import { useLayoutEffect, useRef } from 'react'
+import { reducedMotion } from './motion'
+
+// Animates passengers from their old place to their new one. Mark each with
+// data-who (the passenger) and data-place (where they are); when the place of
+// a passenger changes between renders, the new element starts at the old spot.
+export function useMoves(ref) {
+  const last = useRef(new Map())
+
+  useLayoutEffect(() => {
+    const now = new Map()
+    for (const el of ref.current.querySelectorAll('[data-who]')) {
+      const box = el.getBoundingClientRect()
+      now.set(el.dataset.who, { el, place: el.dataset.place, x: box.left + scrollX, y: box.top + scrollY })
+    }
+    if (!reducedMotion()) {
+      for (const [who, to] of now) {
+        const from = last.current.get(who)
+        if (!from || from.place === to.place) continue
+        to.el.animate(
+          [{ transform: `translate(${from.x - to.x}px, ${from.y - to.y}px)`, zIndex: 5 }, { transform: 'none', zIndex: 5 }],
+          { duration: from.place[0] === to.place[0] ? 600 : 1300, easing: 'cubic-bezier(.45, 0, .2, 1)' },
+        )
+      }
+    }
+    last.current = now
+  })
+}
