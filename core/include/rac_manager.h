@@ -2,45 +2,33 @@
 #define RAC_MANAGER_H
 
 #include "passenger.h"
-#include <iostream>
 
+// RAC (Reservation Against Cancellation) as a circular queue on a fixed array.
+//
+// `front` moves forward on every dequeue and wraps with modulo, so nothing is
+// shifted. That means a slot number is not a place in line: use at(i) or
+// positionOf() to get the order in which people will be confirmed.
 class RACManager {
-private:
-
-    Passenger* queue[18];
-
-    int front;
-    int rear;
-    int count;
-    static const int capacity = 18;
-
 public:
+    static constexpr int CAPACITY = 18;
 
-    RACManager();
+    bool enqueue(Passenger& p);    // O(1)
+    Passenger* dequeue();          // O(1)
+    bool remove(int slot);         // O(n), closes the gap behind the slot
 
-    bool isFull() const;
+    Passenger* at(int i) const;                 // i-th in line, 0 is next
+    int positionOf(const Passenger& p) const;   // 1-based place in line
 
-    bool isEmpty() const;
+    int size() const { return count; }
+    bool isEmpty() const { return count == 0; }
+    bool isFull() const { return count == CAPACITY; }
 
-    bool enqueue(Passenger& p);
+private:
+    int slotAt(int i) const { return (front + i) % CAPACITY; }
 
-    Passenger* dequeue();
-
-    Passenger* peekFront() const;
-
-    void printRAC() const;
-
-    int getCount() const;
-
-    int getCapacity() const;
-
-    ~RACManager();
-
-    bool removeBySlot(int slot);
-
-    Passenger** getPassengers() const;
-
-    Passenger* getPassengerByIndex(int index) const;
+    Passenger* queue[CAPACITY] = {};
+    int front = 0;
+    int count = 0;
 };
 
 #endif

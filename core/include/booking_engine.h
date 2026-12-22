@@ -2,71 +2,55 @@
 #define BOOKING_ENGINE_H
 
 #include "confirmed_list.h"
+#include "pnr_registry.h"
 #include "rac_manager.h"
 #include "waitlist_manager.h"
-#include "pnr_registry.h"
-#include "passenger.h"
 #include <string>
 #include <vector>
-#include <iostream>
-#include <iomanip>
-#include <deque>
+
+// One passenger moving up after a cancellation.
+struct Promotion {
+    const Passenger* passenger;
+    PassengerStatus from;
+    PassengerStatus to;
+};
+
+struct CancelResult {
+    bool found = false;
+    std::vector<Promotion> promotions;  // in the order they happened
+};
 
 class BookingEngine {
-private:
-
-    ConfirmedList* confirmedList;
-    RACManager* racManager;
-    WaitlistManager* waitlistManager;
-    PNRRegistry* pnrRegistry;
-
-    std::deque<Passenger> passengerStore;
-
-    struct PromotionRecord {
-        std::string pnr;
-        std::string fromStatus;
-        std::string toStatus;
-        int berthNumber;
-        int racSlot;
-    };
-    std::vector<PromotionRecord> lastPromotions;
-
 public:
+    // Fills a confirmed berth first, then RAC, then the waiting list.
+    // Returns nullptr when all three are full.
+    const Passenger* book(const std::string& name, int age, char gender,
+                          const std::string& preference);
 
-    BookingEngine(int totalBerths = 40);
+    // Removes the ticket and moves people up: the first RAC passenger takes
+    // the freed berth, and the first waiting passenger takes the RAC place.
+    CancelResult cancel(const std::string& pnr);
 
-    std::string bookTicket(const std::string& name, int age, char gender,
-                           const std::string& preference);
+    const Passenger* find(const std::string& pnr) const { return registry.find(pnr); }
+    void reset();
 
-    bool cancelTicket(const std::string& pnr);
+    // Bookings are kept as CSV, one passenger per line, queues in line order.
+    bool save(const std::string& filename) const;
+    int load(const std::string& filename);  // replaces all bookings, returns how many
 
-    std::string getPNRStatus(const std::string& pnr);
+    const ConfirmedList& berths() const { return *confirmed; }
+    const RACManager& rac() const { return racQueue; }
+    const WaitlistManager& waitlist() const { return waitQueue; }
 
-    void printFullChart();
+private:
+    bool place(Passenger& p);
+    void promoteToBerth(int berthNumber, std::vector<Promotion>& promotions);
+    void promoteToRAC(std::vector<Promotion>& promotions);
 
-    Passenger* getPassenger(const std::string& pnr);
-
-    void printAvailabilitySummary();
-
-    void saveToFile(const std::string& filename);
-
-    void loadFromFile(const std::string& filename);
-
-    const std::vector<PromotionRecord>& getLastPromotions() const { return lastPromotions; }
-
-    int getAvailableBerths() const;
-    int getTotalBerths() const;
-    int getRawTotalBerths() const;
-    int getRACCount() const;
-    int getRACCapacity() const;
-    int getWLCount() const;
-    int getWLCapacity() const;
-
-    ConfirmedList* getConfirmedList() const;
-    RACManager* getRACManager() const;
-    WaitlistManager* getWaitlistManager() const;
-
-    ~BookingEngine();
+    PNRRegistry registry;
+    std::unique_ptr<ConfirmedList> confirmed = std::make_unique<ConfirmedList>();
+    RACManager racQueue;
+    WaitlistManager waitQueue;
 };
 
 #endif

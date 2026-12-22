@@ -2,36 +2,31 @@
 #define PNR_REGISTRY_H
 
 #include "passenger.h"
-#include <unordered_map>
+#include <memory>
+#include <random>
 #include <string>
-#include <iostream>
+#include <unordered_map>
 
+// Owns every passenger and finds them by PNR in O(1) on average, using
+// std::unordered_map. The list and the two queues only hold pointers to
+// passengers stored here, and those pointers stay valid when the map grows.
 class PNRRegistry {
-private:
-
-    std::unordered_map<std::string, Passenger*> registry;
-
-    int totalRegistered;
-
-    std::string generateUniquePNR();
-
 public:
+    PNRRegistry() : rng(std::random_device{}()) {}
 
-    PNRRegistry();
+    // Stores the passenger under its PNR, making a new one if it has none.
+    // Returns nullptr if that PNR is already in use.
+    Passenger* add(Passenger p);
 
-    std::string registerPassenger(Passenger& p);
-
-    Passenger* lookup(const std::string& pnr) const;
-
+    Passenger* find(const std::string& pnr) const;
     bool remove(const std::string& pnr);
+    int size() const { return static_cast<int>(passengers.size()); }
 
-    void printAll() const;
+private:
+    std::string newPNR();
 
-    int getTotalRegistered() const;
-
-    ~PNRRegistry();
-
-    bool insertWithPNR(const std::string& pnr, Passenger* passenger);
+    std::unordered_map<std::string, std::unique_ptr<Passenger>> passengers;
+    std::mt19937 rng;
 };
 
 #endif

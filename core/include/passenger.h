@@ -2,48 +2,42 @@
 #define PASSENGER_H
 
 #include <string>
-#include <iostream>
 
-enum class BerthType {
-    LOWER,
-    MIDDLE,
-    UPPER,
-    SIDE_LOWER
-};
-
-enum class PassengerStatus {
-    CONFIRMED,
-    RAC,
-    WAITLIST,
-    CANCELLED
-};
+enum class BerthType { LOWER, MIDDLE, UPPER, SIDE_LOWER };
+enum class PassengerStatus { CONFIRMED, RAC, WAITLIST };
 
 struct Passenger {
     std::string name;
-    int age;
-    char gender;
-    std::string preference;
+    int age = 0;
+    char gender = 'M';
+    std::string preference;  // LOWER, MIDDLE or UPPER, as asked for at booking
+
     std::string pnr;
-    PassengerStatus status;
-    int berthNumber;
-    int racSlot;
-    int wlPosition;
+    PassengerStatus status = PassengerStatus::WAITLIST;
 
-    Passenger()
-        : name(""), age(0), gender('M'), preference(""),
-          pnr(""), status(PassengerStatus::WAITLIST),
-          berthNumber(0), racSlot(-1), wlPosition(-1) {}
-
-    Passenger(std::string n, int a, char g, std::string pref)
-        : name(n), age(a), gender(g), preference(pref),
-          pnr(""), status(PassengerStatus::WAITLIST),
-          berthNumber(0), racSlot(-1), wlPosition(-1) {}
-
-    void display() const {
-        std::cout << "PNR: " << pnr << " | Name: " << name
-                  << " | Age: " << age << " | Gender: " << gender
-                  << " | Preference: " << preference << std::endl;
-    }
+    // Only the field that matches the status is meaningful.
+    int berthNumber = 0;  // CONFIRMED: 1-32
+    int racSlot = -1;     // RAC: index in the circular array, not the place in line
+    int wlPosition = -1;  // WAITLIST: 0 is next in line
 };
+
+inline const char* toString(BerthType type) {
+    switch (type) {
+        case BerthType::LOWER:      return "LOWER";
+        case BerthType::MIDDLE:     return "MIDDLE";
+        case BerthType::UPPER:      return "UPPER";
+        case BerthType::SIDE_LOWER: return "SIDE_LOWER";
+    }
+    return "UNKNOWN";
+}
+
+inline const char* toString(PassengerStatus status) {
+    switch (status) {
+        case PassengerStatus::CONFIRMED: return "CONFIRMED";
+        case PassengerStatus::RAC:       return "RAC";
+        case PassengerStatus::WAITLIST:  return "WAITLIST";
+    }
+    return "UNKNOWN";
+}
 
 #endif
