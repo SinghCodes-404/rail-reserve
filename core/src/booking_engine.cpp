@@ -46,7 +46,8 @@ std::vector<std::string> splitCSV(const std::string& line) {
 
 }  // namespace
 
-bool BookingEngine::place(Passenger& p) {
+bool BookingEngine::place(Passenger& p, int berthNumber) {
+    if (berthNumber > 0 && confirmed->assignNumber(p, berthNumber) != nullptr) return true;
     if (confirmed->available() > 0) {
         BerthType wanted = parseBerthType(p.preference);
         if (hasLowerBerthPriority(p) && confirmed->hasFree(BerthType::LOWER)) {
@@ -58,7 +59,7 @@ bool BookingEngine::place(Passenger& p) {
 }
 
 const Passenger* BookingEngine::book(const std::string& name, int age, char gender,
-                                     const std::string& preference) {
+                                     const std::string& preference, int berthNumber) {
     Passenger details;
     details.name = name;
     details.age = age;
@@ -66,7 +67,7 @@ const Passenger* BookingEngine::book(const std::string& name, int age, char gend
     details.preference = preference;
 
     Passenger* p = registry.add(details);
-    if (!place(*p)) {
+    if (!place(*p, berthNumber)) {
         registry.remove(p->pnr);
         return nullptr;
     }

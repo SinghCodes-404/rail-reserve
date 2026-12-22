@@ -23,9 +23,10 @@ struct CancelResult {
 class BookingEngine {
 public:
     // Fills a confirmed berth first, then RAC, then the waiting list.
-    // Returns nullptr when all three are full.
+    // A berth number asks for one particular berth; if it is taken, the
+    // passenger is placed as usual. Returns nullptr when all three are full.
     const Passenger* book(const std::string& name, int age, char gender,
-                          const std::string& preference);
+                          const std::string& preference, int berthNumber = 0);
 
     // Removes the ticket and moves people up: the first RAC passenger takes
     // the freed berth, and the first waiting passenger takes the RAC place.
@@ -43,7 +44,7 @@ public:
     const WaitlistManager& waitlist() const { return waitQueue; }
 
 private:
-    bool place(Passenger& p);
+    bool place(Passenger& p, int berthNumber);
     void promoteToBerth(int berthNumber, std::vector<Promotion>& promotions);
     void promoteToRAC(std::vector<Promotion>& promotions);
 

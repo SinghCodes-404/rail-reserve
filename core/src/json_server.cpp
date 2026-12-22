@@ -112,7 +112,8 @@ std::string JsonServer::book(const Fields& in) {
     if (name.empty() || age < 1 || age > 120) return error("A name and an age from 1 to 120 are required");
     if (gender != "M" && gender != "F") return error("Gender must be M or F");
 
-    const Passenger* p = engine.book(name, age, gender[0], get(in, "preference"));
+    const Passenger* p = engine.book(name, age, gender[0], get(in, "preference"),
+                                     std::atoi(get(in, "berthNumber").c_str()));
     if (p == nullptr) return error("All berths, RAC places and waiting list places are full");
     if (!engine.save(dataFile)) std::cerr << "Could not write " << dataFile << "\n";
     return "{\"success\":true," + passengerFields(*p) + "}";

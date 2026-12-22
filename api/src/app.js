@@ -1,3 +1,4 @@
+const { createHmac, randomBytes } = require('crypto');
 const cors = require('cors');
 const express = require('express');
 const { rateLimit } = require('express-rate-limit');
@@ -19,6 +20,14 @@ const limit = (max) => rateLimit({
   message: { error: 'Too many requests, please try again later' },
 });
 
+// A PNR is enough to cancel a ticket, so the chart must not show other people's.
+// They get an id instead: the same for one passenger while the API runs, and
+// impossible to turn back into a PNR.
+const secret = randomBytes(32);
+const idOf = (pnr) => createHmac('sha256', secret).update(pnr).digest('hex').slice(0, 12);
+const withId = (ticket) => ({ ...ticket, id: idOf(ticket.pnr) });
+const publicView = ({ pnr, age, gender, ...rest }) => (pnr ? { ...rest, gender, id: idOf(pnr) } : rest);
+
 function createApp(engine) {
   const app = express();
   app.set('trust proxy', 1); // one reverse proxy in front, needed for rate limiting by IP
@@ -36,23 +45,31 @@ function createApp(engine) {
 
   app.post('/api/booking/book', route(async (req, res) => {
     const reply = await engine.send({ action: 'BOOK', ...parseBooking(req.body) });
-    res.status(reply.success ? 201 : 409).json(reply); // 409: the train is full
+    if (!reply.success) return res.status(409).json(reply); // the train is full
+    res.status(201).json(withId(reply));
   }));
 
   app.delete('/api/booking/cancel/:pnr', route(async (req, res) => {
     const pnr = parsePNR(req.params.pnr);
     const reply = await engine.send({ action: 'CANCEL', pnr });
-    res.status(reply.success ? 200 : 404).json({ ...reply, pnr });
+    if (!reply.success) return res.status(404).json(reply);
+    res.json({ ...reply, promotions: reply.promotions.map(publicView) });
   }));
 
   app.get('/api/status/status/:pnr', route(async (req, res) => {
     const reply = await engine.send({ action: 'STATUS', pnr: parsePNR(req.params.pnr) });
-    res.status(reply.success ? 200 : 404).json(reply);
+    if (!reply.success) return res.status(404).json(reply);
+    res.json({ ...reply, passenger: withId(reply.passenger) });
   }));
 
   app.get('/api/status/chart', route(async (req, res) => {
     const reply = await engine.send({ action: 'CHART' });
-    res.json({ ...reply, generatedAt: new Date().toISOString() });
+    res.json({
+      ...reply,
+      confirmed: reply.confirmed.map(publicView),
+      rac: reply.rac.map(publicView),
+      waitlist: reply.waitlist.map(publicView),
+    });
   }));
 
   app.get('/api/status/summary', route(async (req, res) => {
@@ -70,7 +87,10 @@ function createApp(engine) {
       ...demoPassengers().map((p) => engine.send({ action: 'BOOK', ...p })),
       engine.send({ action: 'SUMMARY' }),
     ]);
-    res.json(replies.at(-1));
+    // Three tickets for the visitor: a berth, first in RAC and first waiting.
+    // Cancelling the first one moves the other two up.
+    const mine = [replies[12], replies[33], replies[51]].map(withId);
+    res.json({ ...replies.at(-1), tickets: mine });
   }));
 
   app.get('/health', route(async (req, res) => {

@@ -89,6 +89,16 @@ static void preference_is_used_and_falls_back() {
     CHECK(engine.book("C", 30, 'M', "UPPER")->berthNumber == 1);  // no upper left
 }
 
+static void a_chosen_berth_is_given_if_free() {
+    BookingEngine engine;
+    CHECK(engine.book("Asha", 65, 'F', "LOWER", 20)->berthNumber == 20);
+    CHECK(engine.book("Ravi", 30, 'M', "UPPER", 20)->berthNumber == 17);  // taken
+    CHECK(engine.book("Side", 30, 'M', "UPPER", 33)->berthNumber == 18);  // not for sale
+    fill(engine, 29);
+    CHECK(engine.book("Late", 30, 'M', "UPPER", 20)->status == PassengerStatus::RAC);
+    CHECK(consistent(engine));
+}
+
 static void women_and_seniors_get_lower_berths_first() {
     BookingEngine engine;
     CHECK(engine.book("Woman", 25, 'F', "UPPER")->berthNumber == 1);
@@ -237,6 +247,7 @@ static void json_commands_work() {
 int main() {
     RUN(booking_fills_berths_then_rac_then_waitlist);
     RUN(preference_is_used_and_falls_back);
+    RUN(a_chosen_berth_is_given_if_free);
     RUN(women_and_seniors_get_lower_berths_first);
     RUN(cancelling_confirmed_runs_the_full_chain);
     RUN(cancelling_rac_promotes_only_from_the_waitlist);

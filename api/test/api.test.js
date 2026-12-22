@@ -56,13 +56,25 @@ test('booking returns a ticket that can be looked up', async () => {
 });
 
 test('bad input is refused with the field name', async () => {
-  const cases = { name: 'A', age: 0, gender: 'X', preference: 'SIDE' };
+  const cases = { name: 'A', age: 0, gender: 'X', preference: 'SIDE', berthNumber: 33 };
   for (const [field, value] of Object.entries(cases)) {
     const { status, body } = await book('Asha', { [field]: value });
     assert.equal(status, 400);
     assert.equal(body.field, field);
   }
   assert.equal((await call('GET', '/api/status/status/12')).status, 400);
+});
+
+test('a chosen berth is booked', async () => {
+  assert.equal((await book('Asha', { berthNumber: 20 })).body.berthNumber, 20);
+  assert.notEqual((await book('Ravi', { berthNumber: 20 })).body.berthNumber, 20);
+});
+
+test('the chart identifies passengers without giving away their PNR', async () => {
+  const { body: ticket } = await book('Asha');
+  const chart = (await call('GET', '/api/status/chart')).body;
+  assert.equal(chart.confirmed[0].id, ticket.id);
+  assert.ok(!JSON.stringify(chart).includes(ticket.pnr));
 });
 
 test('an unknown PNR gives 404', async () => {
@@ -92,6 +104,8 @@ test('the demo fills the train with different people', async () => {
   await book('Left over');
   const { body } = await call('POST', '/api/admin/demo');
   assert.deepEqual([body.availableBerths, body.racOccupied, body.wlOccupied], [0, 18, 6]);
+  const [seat, rac1, wl1] = body.tickets;
+  assert.deepEqual([seat.status, rac1.racPosition, wl1.wlPosition], ['CONFIRMED', 1, 1]);
   const { confirmed, rac, waitlist } = (await call('GET', '/api/status/chart')).body;
   const names = [...confirmed, ...rac, ...waitlist].map((p) => p.name);
   assert.equal(new Set(names).size, 56);
