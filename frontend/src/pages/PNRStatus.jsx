@@ -204,7 +204,7 @@ function TicketCard({ passenger, onCancel, cancelling, onReset }) {
 
   function berthInfo() {
     if (passenger.status === 'CONFIRMED') return `Berth #${passenger.berthNumber} — ${passenger.berthType?.toLowerCase()}`
-    if (passenger.status === 'RAC') return `RAC Slot #${(passenger.racSlot ?? 0) + 1}`
+    if (passenger.status === 'RAC') return `RAC ${passenger.racPosition}`
     if (passenger.status === 'WAITLIST') return `Waitlist Position #${passenger.wlPosition}`
     return ''
   }
@@ -279,7 +279,7 @@ function CancelSuccess({ result, onReset }) {
                 <span className="text-emerald-500">→</span>
                 <StatusBadge status={p.toStatus} className="text-[10px] py-0.5 px-2" />
                 {p.berthNumber > 0 && <span className="text-emerald-600">Berth #{p.berthNumber}</span>}
-                {p.racSlot >= 0 && <span className="text-emerald-600">RAC Slot #{p.racSlot + 1}</span>}
+                {p.toStatus === 'RAC' && <span className="text-emerald-600">RAC {p.racPosition}</span>}
               </div>
             ))}
           </div>

@@ -286,7 +286,7 @@ function BookingSuccessContent({ result, onViewTicket, onReset, onCopy, copied }
         {result.status === 'CONFIRMED' && (
           <p className="text-sm text-slate-600">Berth #{result.berthNumber} — {result.berthType?.toLowerCase()}</p>
         )}
-        {result.status === 'RAC' && <p className="text-sm text-slate-600">RAC Slot #{result.racSlot + 1}</p>}
+        {result.status === 'RAC' && <p className="text-sm text-slate-600">RAC {result.racPosition}</p>}
         {result.status === 'WAITLIST' && <p className="text-sm text-slate-600">Waitlist Position #{result.wlPosition}</p>}
       </div>
 

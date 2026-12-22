@@ -116,7 +116,7 @@ export default function TrainChart() {
                     name={p.name}
                     age={p.age}
                     gender={p.gender}
-                    slotLabel={`RAC Slot #${(p.racSlot ?? 0) + 1}`}
+                    slotLabel={`RAC ${p.racPosition}`}
                     status="RAC"
                     onClick={() => navigate(`/status?pnr=${p.pnr}`)}
                   />

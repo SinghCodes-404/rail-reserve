@@ -1,679 +1,123 @@
-# 🚂 Railway Reservation System
+# RailReserve
 
-![C++](https://img.shields.io/badge/C%2B%2B-17-blue?logo=cplusplus&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-20-green?logo=node.js&logoColor=white)
-![React](https://img.shields.io/badge/React-18-61dafb?logo=react&logoColor=white)
-![Build](https://img.shields.io/badge/Build-Passing-brightgreen)
-![License](https://img.shields.io/badge/License-MIT-yellow)
-![Status](https://img.shields.io/badge/Status-Production%20Ready-success)
+A small train reservation system built around the data structures behind it. The booking engine is written in C++, a Node.js API sits in front of it, and a React site lets you book, cancel and look up tickets.
 
-> A full-stack Railway Reservation System built as a Data Structures & Algorithms case study, implementing Doubly Linked Lists, Circular Queues, Linear Queues, and HashMaps in C++ with a REST API bridge and React frontend.
+It started as a data structures lab project. The interesting part is what happens when somebody cancels: the first passenger in the RAC queue takes the freed berth, and the first passenger on the waiting list takes the RAC place.
 
----
+## How a booking moves
 
-## 📸 Screenshots
+One sleeper coach, one journey. New passengers fill the first row that has space.
 
-*GIF demo coming soon — features shown below:*
-- Booking confirmation with real-time PNR generation
-- Train occupancy chart with berth allocation
-- Booking history with live status sync
-- RAC and waitlist management
+| Status | Places | Kept in | Why this structure |
+|---|---|---|---|
+| Confirmed | 32 berths | Doubly linked list, one node per berth | The coach is walked in berth order to find a free berth of the right type |
+| RAC (Reservation Against Cancellation) | 18 | Circular queue on a fixed array | First come, first served, and nothing has to be shifted when the front leaves |
+| Waiting list | 10 | Linear queue on a fixed array | The index is the passenger's waiting list number |
 
----
+Passengers are found by PNR through `std::unordered_map`.
 
-## ✨ Features
+Women and passengers aged 60 or over are offered a lower berth first. If none is left, their own preference is used. The coach has 40 berths in total, but the 8 side lower ones are not sold as confirmed berths.
 
-| Feature | Data Structure Used | Time Complexity | Status |
-|---------|-------------------|-----------------|--------|
-| **Berth Allocation** | Doubly Linked List | O(n) | ✅ |
-| **RAC Management** | Circular Queue | O(1) | ✅ |
-| **Waitlist Management** | Linear Queue | O(1) | ✅ |
-| **PNR Lookup** | HashMap | O(1) | ✅ |
-| **Cancellation + Promotion Chain** | All structures | O(n) | ✅ |
-| **Train Occupancy Chart** | Linked List Traversal | O(n) | ✅ |
-| **Availability Summary** | HashMap aggregation | O(n) | ✅ |
+### What each operation costs
 
----
+| Operation | Time | Reason |
+|---|---|---|
+| Find a ticket by PNR | O(1) on average | Hash map lookup |
+| Book or free a berth | O(n) in berths | The list is searched from the front |
+| Join RAC, or leave from its front | O(1) | `(front + count) % 18` |
+| Cancel in the middle of RAC | O(n) | Everyone behind moves up |
+| Join the waiting list | O(1) | Added at the end |
+| Leave the waiting list | O(n) | Everyone behind moves up, at most 9 people |
 
-## 🏗️ System Architecture
+An array indexed by berth number would make berth access O(1). The linked list is here because the lab was about linked structures, and with 40 berths the difference cannot be noticed.
+
+## How the parts talk
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                   React Frontend (Vite)                      │
-│              http://localhost:5173                           │
-│                                                              │
-│  • BookTicket (Form + Booking)                             │
-│  • PNRStatus (Search + Lookup)                             │
-│  • TrainChart (Occupancy Visualization)                    │
-│  • BookingHistory (Live Status Sync)                       │
-└─────────────────────────────────────────────────────────────┘
-                              ↕
-                      (HTTP REST API)
-                    /api → localhost:3001
-                              ↕
-┌─────────────────────────────────────────────────────────────┐
-│              Node.js Express API Server                      │
-│                   http://localhost:3001                      │
-│                                                              │
-│  • POST   /api/booking/book                                │
-│  • DELETE /api/booking/cancel/:pnr                         │
-│  • GET    /api/status/summary                              │
-│  • GET    /api/status/status/:pnr                          │
-│  • GET    /api/status/chart                                │
-└─────────────────────────────────────────────────────────────┘
-                              ↕
-              (stdin/stdout Bridge via Node.js)
-                              ↕
-┌─────────────────────────────────────────────────────────────┐
-│          C++ Railway Engine (Core Business Logic)            │
-│                                                              │
-│  • Train class (berths, RAC slots, waitlist)               │
-│  • Passenger CRUD operations                               │
-│  • Promotion chain (RAC → Confirmed, WL → RAC)            │
-│  • Data persistence (file-based)                           │
-│                                                              │
-│  Data Structures:                                           │
-│  ├─ Doubly Linked List (berth nodes)                      │
-│  ├─ Circular Queue (RAC slots)                            │
-│  ├─ Linear Queue (waitlist)                               │
-│  └─ HashMap (PNR → Passenger lookup)                      │
-└─────────────────────────────────────────────────────────────┘
+React site  --HTTP-->  Express API  --JSON lines over stdin/stdout-->  C++ engine  -->  bookings.dat
 ```
 
----
+The API keeps one engine process running and sends it one command at a time, so replies cannot be mixed up. If the engine crashes or stops answering, the API starts it again and it reloads its bookings from the file. The file is replaced in one step after each change, so a crash cannot leave it half written.
 
-## 🚀 Getting Started
+## Run it
 
-### Prerequisites
-- **C++17 or higher** (for core engine)
-- **Node.js 18+** (for API and frontend)
-- **npm** (package manager)
-- **Make** (build tool)
-- **Linux/macOS** (or WSL on Windows)
+You need g++ (C++17), make and Node.js 22 or newer, on Linux or macOS.
 
-### Installation
-
-#### Step 1: Clone the Repository
 ```bash
-git clone https://github.com/yourusername/railway-reservation-system.git
-cd railway-reservation-system
+git clone https://github.com/SinghCodes-404/rail-reserve.git
+cd rail-reserve
+make install
+make dev
 ```
 
-#### Step 2: Build C++ Engine
+Open http://localhost:5173. To fill the train with made-up passengers, run `make seed` in a second terminal. It clears existing bookings first.
+
+The engine also works without the site: `make -C core run` opens a menu in the terminal.
+
+With Docker:
+
 ```bash
-cd core
-mkdir -p build
-make all
-cd ..
+docker build -t rail-reserve .
+docker run -p 3001:3001 -v rail-data:/data rail-reserve
 ```
 
-#### Step 3: Start the API Server
+Then open http://localhost:3001.
+
+## Tests
+
 ```bash
-cd api
-npm install
-make start-api
-# Or: node index.js
-# Server runs on http://localhost:3001
+make test
 ```
 
-#### Step 4: Start the Frontend
-```bash
-cd frontend
-npm install
-npm run dev
-# Frontend runs on http://localhost:5173
-```
+- [core/tests/engine_test.cpp](core/tests/engine_test.cpp) covers booking order, berth preferences, cancelling from each status, the full promotion chain, saving and loading, and 20,000 random operations with a consistency check after each one.
+- [api/test/api.test.js](api/test/api.test.js) runs the API against the real engine, including many requests at once and an engine crash.
 
-#### Step 5: Access the Application
-Open your browser and navigate to:
-```
-http://localhost:5173
-```
+## API
 
----
+| Method | Path | Does |
+|---|---|---|
+| POST | `/api/booking/book` | Books a ticket from `name`, `age`, `gender` (`M` or `F`) and `preference` (`LOWER`, `MIDDLE` or `UPPER`) |
+| DELETE | `/api/booking/cancel/:pnr` | Cancels a ticket and lists who was promoted |
+| GET | `/api/status/status/:pnr` | One ticket |
+| GET | `/api/status/chart` | Every berth, and both queues in order |
+| GET | `/api/status/summary` | Free places |
+| POST | `/api/admin/reset` | Clears all bookings |
 
-## 📁 Project Structure
+Cancelling a confirmed ticket on a full train returns the chain:
 
-```
-railway-reservation-system/
-│
-├── 📄 README.md                          (This file)
-├── 📄 LICENSE                            (MIT License)
-│
-├── core/                                 (C++ Engine)
-│   ├── Makefile                          (Build configuration)
-│   ├── src/
-│   │   ├── main.cpp                      (Entry point)
-│   │   ├── Train.cpp                     (Train class implementation)
-│   │   ├── Train.h                       (Train class header)
-│   │   ├── Passenger.cpp                 (Passenger class implementation)
-│   │   ├── Passenger.h                   (Passenger class header)
-│   │   ├── DoublyLinkedList.h            (Doubly Linked List for berths)
-│   │   ├── CircularQueue.h               (Circular Queue for RAC)
-│   │   ├── LinearQueue.h                 (Linear Queue for waitlist)
-│   │   ├── HashMap.h                     (HashMap for PNR lookup)
-│   │   └── utils.cpp/h                   (Utility functions)
-│   ├── build/                            (Compiled binaries)
-│   │   └── railway_engine                (Executable)
-│   ├── data/
-│   │   └── train_data.txt                (Persistent data storage)
-│   └── IMPLEMENTATION_DETAILS.md         (DSA documentation)
-│
-├── api/                                  (Node.js Express Server)
-│   ├── package.json                      (Dependencies)
-│   ├── package-lock.json                 (Locked versions)
-│   ├── index.js                          (Express server entry)
-│   ├── Makefile                          (API tasks)
-│   ├── routes/
-│   │   ├── booking.js                    (POST /booking/book, DELETE /booking/cancel/:pnr)
-│   │   ├── status.js                     (GET endpoints)
-│   │   └── health.js                     (GET /health for monitoring)
-│   ├── middleware/
-│   │   ├── validation.js                 (Request validation)
-│   │   ├── errorHandler.js               (Centralized error handling)
-│   │   └── cors.js                       (CORS configuration)
-│   ├── utils/
-│   │   ├── engineBridge.js               (stdin/stdout bridge to C++ engine)
-│   │   ├── errorMessages.js              (Standardized error responses)
-│   │   └── validators.js                 (Input validators)
-│   ├── logs/                             (API logs)
-│   └── ROUTES_SERVER_QUICK_REFERENCE.md  (API documentation)
-│
-├── frontend/                             (React Application)
-│   ├── package.json                      (Dependencies)
-│   ├── package-lock.json                 (Locked versions)
-│   ├── vite.config.js                    (Vite configuration with proxy)
-│   ├── index.html                        (HTML entry)
-│   ├── src/
-│   │   ├── main.jsx                      (React entry point)
-│   │   ├── App.jsx                       (Router setup)
-│   │   ├── index.css                     (Tailwind CSS)
-│   │   ├── pages/
-│   │   │   ├── BookTicket.jsx            (Booking form page)
-│   │   │   ├── PNRStatus.jsx             (PNR search & lookup)
-│   │   │   ├── TrainChart.jsx            (Occupancy visualization)
-│   │   │   └── BookingHistory.jsx        (Booking history with live sync)
-│   │   ├── components/
-│   │   │   ├── layout/
-│   │   │   │   ├── Navbar.jsx            (Navigation bar with counter)
-│   │   │   │   └── Layout.jsx            (Page wrapper)
-│   │   │   └── ui/
-│   │   │       ├── StatusBadge.jsx       (Status indicator)
-│   │   │       ├── LoadingSpinner.jsx    (Loading state)
-│   │   │       └── ErrorMessage.jsx      (Error display)
-│   │   ├── hooks/
-│   │   │   ├── useBookingHistory.js      (localStorage history)
-│   │   │   └── useAvailability.js        (Live polling)
-│   │   ├── api/
-│   │   │   ├── client.js                 (Axios configuration)
-│   │   │   ├── bookingApi.js             (Booking endpoints)
-│   │   │   └── statusApi.js              (Status endpoints)
-│   │   └── utils/
-│   │       └── formatters.js             (Data formatting)
-│   ├── README.md                         (Frontend guide)
-│   ├── CODEBASE_REVIEW.md                (Code quality report)
-│   ├── ARCHITECTURE.md                   (Frontend architecture)
-│   ├── FINAL_SUMMARY.md                  (Deployment guide)
-│   ├── COMPLETION_CHECKLIST.md           (100+ point checklist)
-│   ├── PROJECT_COMPLETE.md               (Final status)
-│   ├── SESSION_SUMMARY.md                (Development summary)
-│   └── COMPLETE_INVENTORY.md             (File inventory)
-│
-└── docs/                                 (Documentation)
-    ├── DSA_IMPLEMENTATION.md             (Detailed DSA explanations)
-    ├── API_REFERENCE.md                  (Complete API docs)
-    ├── SYSTEM_DESIGN.md                  (System design decisions)
-    └── DEPLOYMENT.md                     (Production deployment guide)
-```
-
----
-
-## 🔧 DSA Implementation Details
-
-### Doubly Linked List (Berth Allocation)
-
-**Why this structure?** Railway berths need to support efficient insertion and deletion from any position (middle, start, end) to manage seat allocations. A doubly linked list allows **O(n) traversal** to find available berths and **O(1) insertion/deletion** once a position is found. Unlike arrays, we avoid costly shifting operations when passengers cancel and adjacent berths become available.
-
-**Implementation:** Each berth is a node in the doubly linked list with forward/backward pointers. When allocating a berth, the system traverses the list based on user preference (LOWER, MIDDLE, UPPER) and inserts the passenger. On cancellation, the node is removed and the adjacent berth in the RAC might be promoted.
-
-**Code Location:** `core/src/DoublyLinkedList.h`
-
----
-
-### Circular Queue (RAC - Railway Assistance Center)
-
-**Why this structure?** RAC slots operate in a strict FIFO order: first customer to request RAC gets the first available slot. A circular queue is perfect because it provides **O(1) enqueue and dequeue** operations with automatic wrapping (the tail connects back to the head). This eliminates wasted space from linear queues and is memory-efficient for a fixed-size RAC pool.
-
-**Implementation:** The RAC queue has a fixed capacity (typically 20% of confirmed berths). When a berth becomes available, the front passenger in the RAC queue is automatically promoted to a confirmed berth. The circular nature ensures we never waste space, even after multiple cancel operations.
-
-**Code Location:** `core/src/CircularQueue.h`
-
-**Promotion Trigger:** When a passenger cancels a confirmed berth, we immediately check if the RAC queue is non-empty. If yes, we dequeue the front passenger and promote them to the newly available berth.
-
----
-
-### Linear Queue (Waitlist Management)
-
-**Why this structure?** The waitlist also operates in strict FIFO order: fairness demands the first person to request waitlist is the first to be promoted. A linear queue is appropriate here because waitlist is typically short-lived (passengers are promoted or give up). Unlike circular queues, linear queues use simpler logic and are sufficient when memory is not the primary constraint.
-
-**Implementation:** The waitlist grows dynamically as more passengers book. When RAC slots become available (from cancellations), passengers from the waitlist are promoted to RAC. When a passenger enters the waitlist, they're enqueued at the rear with their timestamp for fairness verification.
-
-**Code Location:** `core/src/LinearQueue.h`
-
-**Promotion Chain:** The system implements a multi-level promotion chain:
-1. Confirmed berth cancelled → Check RAC queue
-2. RAC passenger promoted to berth → Check waitlist
-3. Waitlist passenger promoted to RAC → Check next in line
-
-This cascade ensures maximum utilization and fair allocation.
-
----
-
-### HashMap (PNR Lookup)
-
-**Why this structure?** Given that passengers can query their PNR status at any time, we need **O(1) average-case lookup** regardless of how many bookings exist. A HashMap (hash table) provides exactly this, with PNR as the key and Passenger object as the value. Without a hash map, we'd need O(n) linear search, which becomes unacceptable with thousands of bookings.
-
-**Implementation:** The HashMap uses PNR (6-digit code) as the key. On booking, we insert the passenger immediately. On cancellation, we remove the entry. On status query, we lookup in O(1). Hash collisions are handled using chaining or open addressing.
-
-**Code Location:** `core/src/HashMap.h`
-
-**Scale:** This design scales to millions of records without degrading performance, making it suitable for real-world railway systems handling hundreds of thousands of daily bookings.
-
----
-
-### Combined DSA Architecture
-
-**The Beauty:** These data structures work in concert:
-- **HashMap** provides instant PNR lookup
-- **Doubly Linked List** manages the flexible berth pool
-- **Circular Queue** handles RAC with fairness and memory efficiency
-- **Linear Queue** manages the waitlist with FIFO guarantee
-
-On a cancellation, the system:
-1. Looks up the passenger via HashMap (**O(1)**)
-2. Removes from Doubly Linked List (**O(n)** traversal)
-3. Promotes from Circular Queue (**O(1)**)
-4. If RAC promoted, then promote from Linear Queue (**O(1)**)
-
-**Overall cancellation complexity: O(n)** where n is the number of berths (due to the linked list traversal), which is acceptable for a typical train with 500-2000 berths.
-
----
-
-## 📊 API Reference
-
-### Booking Endpoint
-
-#### Create Booking
-```http
-POST /api/booking/book
-Content-Type: application/json
-
-{
-  "name": "John Doe",
-  "age": 35,
-  "gender": "M",
-  "preference": "LOWER"
-}
-```
-
-**Response (Success - 201):**
 ```json
 {
-  "pnr": "123456",
-  "status": "CONFIRMED",
-  "name": "John Doe",
-  "age": 35,
-  "gender": "M",
-  "preference": "LOWER",
-  "berthNumber": 5,
-  "berthType": "LOWER",
-  "bookedAt": "2024-04-05T14:30:00Z",
-  "promotions": []
-}
-```
-
-**Response (RAC - 201):**
-```json
-{
-  "pnr": "654321",
-  "status": "RAC",
-  "racSlot": 2,
-  "promotions": []
-}
-```
-
-**Response (Waitlist - 201):**
-```json
-{
-  "pnr": "789012",
-  "status": "WAITLIST",
-  "wlPosition": 15,
-  "promotions": []
-}
-```
-
----
-
-#### Cancel Booking
-```http
-DELETE /api/booking/cancel/123456
-```
-
-**Response (Success - 200):**
-```json
-{
-  "message": "Booking cancelled successfully",
-  "cancelledPNR": "123456",
+  "success": true,
+  "message": "Ticket cancelled",
   "promotions": [
-    {
-      "pnr": "654321",
-      "fromStatus": "RAC",
-      "toStatus": "CONFIRMED",
-      "newBerthNumber": 5,
-      "newBerthType": "LOWER"
-    },
-    {
-      "pnr": "789012",
-      "fromStatus": "WAITLIST",
-      "toStatus": "RAC",
-      "newRACSlot": 2
-    }
-  ]
-}
-```
-
----
-
-### Status Endpoints
-
-#### Get Availability Summary
-```http
-GET /api/status/summary
-```
-
-**Response (200):**
-```json
-{
-  "availableBerths": 42,
-  "confirmedCount": 458,
-  "racOccupied": 18,
-  "racTotal": 20,
-  "wlOccupied": 150,
-  "wlTotal": 500,
-  "totalCapacity": 500,
-  "generatedAt": "2024-04-05T14:35:00Z"
-}
-```
-
----
-
-#### Get PNR Status
-```http
-GET /api/status/status/123456
-```
-
-**Response (Success - 200):**
-```json
-{
-  "passenger": {
-    "pnr": "123456",
-    "name": "John Doe",
-    "age": 35,
-    "gender": "M",
-    "status": "CONFIRMED",
-    "berthNumber": 5,
-    "berthType": "LOWER",
-    "bookedAt": "2024-04-05T14:30:00Z"
-  }
-}
-```
-
-**Response (Not Found - 404):**
-```json
-{
-  "error": "PNR not found",
-  "pnr": "999999"
-}
-```
-
----
-
-#### Get Train Chart
-```http
-GET /api/status/chart
-```
-
-**Response (200):**
-```json
-{
-  "confirmed": [
-    { "number": 1, "name": "Alice", "berthNumber": 1, "berthType": "LOWER", "gender": "F", "age": 28 },
-    { "number": 2, "name": "Bob", "berthNumber": 2, "berthType": "MIDDLE", "gender": "M", "age": 35 },
-    { "number": 3, "name": "Carol", "berthNumber": 3, "berthType": "UPPER", "gender": "F", "age": 42 }
+    { "fromStatus": "RAC", "toStatus": "CONFIRMED", "pnr": "482913", "name": "Priya Nair", "age": 31, "gender": "F", "status": "CONFIRMED", "berthNumber": 1, "berthType": "LOWER" },
+    { "fromStatus": "WAITLIST", "toStatus": "RAC", "pnr": "175502", "name": "Rahul Rao", "age": 44, "gender": "M", "status": "RAC", "racSlot": 0, "racPosition": 18 }
   ],
-  "rac": [
-    { "number": 1, "name": "David", "racSlot": 1, "gender": "M", "age": 31 }
-  ],
-  "waitlist": [
-    { "number": 1, "name": "Eve", "wlPosition": 1, "gender": "F", "age": 25 }
-  ],
-  "generatedAt": "2024-04-05T14:35:00Z"
+  "pnr": "604127"
 }
 ```
 
----
+## Where to look
 
-## 💻 Development Commands
-
-### C++ Engine
-```bash
-cd core
-
-# Compile everything
-make all
-
-# Run tests
-make test
-
-# Clean build artifacts
-make clean
-
-# View Makefile help
-make help
+```
+core/    C++ engine
+  src/booking_engine.cpp     booking, cancelling and the promotion chain
+  src/confirmed_list.cpp     doubly linked list of berths
+  src/rac_manager.cpp        circular queue
+  src/waitlist_manager.cpp   linear queue
+  src/json_server.cpp        commands from the API
+api/     Express API
+  src/engine.js              runs the engine process
+  src/app.js                 routes
+frontend/  React site (Vite, Tailwind)
 ```
 
-### API Server
-```bash
-cd api
+## Limits
 
-# Install dependencies
-npm install
+- One coach on one date. There are no routes, fares, payments or user accounts.
+- There is no login, so anyone who can reach the API can cancel tickets or clear all bookings.
+- Simplified from the real rules: Indian Railways has separate quotas and a different RAC seat count.
 
-# Start in development mode
-npm run dev
+## Licence
 
-# Start in production mode
-npm start
-
-# Run tests
-npm test
-
-# View quick reference
-cat ROUTES_SERVER_QUICK_REFERENCE.md
-```
-
-### Frontend
-```bash
-cd frontend
-
-# Install dependencies
-npm install
-
-# Start development server
-npm run dev
-
-# Build for production
-npm run build
-
-# Preview production build
-npm run preview
-
-# Lint code
-npm run lint
-```
-
----
-
-## 🧪 Testing
-
-### Unit Tests (C++)
-```bash
-cd core
-make test
-```
-
-### API Tests
-```bash
-cd api
-npm test
-# Or use curl/Postman with provided collection
-```
-
-### Frontend Tests
-```bash
-cd frontend
-npm test
-```
-
----
-
-## 📈 Performance Metrics
-
-| Operation | Data Structure | Time Complexity | Real-time |
-|-----------|-----------------|-----------------|-----------|
-| Book ticket | DLL + Queues + HashMap | O(n) | < 100ms |
-| Search PNR | HashMap | O(1) | < 10ms |
-| Cancel ticket | DLL + Queues | O(n) | < 200ms |
-| Get chart | DLL traversal | O(n) | < 150ms |
-| Get summary | HashMap aggregation | O(n) | < 50ms |
-
-*Measured on a typical train with 500 berths, 100 bookings*
-
----
-
-## 🏆 Key Achievements
-
-✅ **DSA Mastery**
-- Implemented 4 core data structures from scratch
-- Optimized algorithms for real-world constraints
-- Analyzed time/space complexity for each operation
-
-✅ **Full-Stack Development**
-- C++ core logic with clean architecture
-- Node.js REST API with proper middleware
-- React frontend with modern hooks and state management
-
-✅ **Production Quality**
-- Comprehensive error handling
-- Input validation on all layers
-- Persistent data storage
-- Scalable design
-
-✅ **Documentation**
-- 2,300+ lines of documentation
-- Clear API reference
-- Implementation details for each DSA
-- Deployment guides
-
----
-
-## 🔒 Security Considerations
-
-- **Input Validation:** All API inputs validated before reaching C++ engine
-- **Error Messages:** User-friendly without exposing internal details
-- **Data Persistence:** File-based storage (can be upgraded to database)
-- **CORS:** Configured for local development
-- **Timeout Protection:** API calls timeout after 30 seconds
-- **Rate Limiting:** Can be added via middleware
-
----
-
-## 📚 Learning Resources
-
-- **DSA Theory:** See `core/IMPLEMENTATION_DETAILS.md`
-- **System Design:** See `docs/SYSTEM_DESIGN.md`
-- **API Design:** See `api/ROUTES_SERVER_QUICK_REFERENCE.md`
-- **Frontend:** See `frontend/README.md` and `frontend/ARCHITECTURE.md`
-- **Deployment:** See `docs/DEPLOYMENT.md`
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! Areas for enhancement:
-- Add database integration (PostgreSQL/MongoDB)
-- Implement authentication & authorization
-- Add payment integration
-- Deploy to cloud (AWS/GCP/Azure)
-- Add admin dashboard
-- Implement caching layer (Redis)
-- Add comprehensive unit tests
-
----
-
-## 📄 License
-
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
-
----
-
-## 👤 Author
-
-**[Your Name]**
-- GitHub: [@yourusername](https://github.com/yourusername)
-- LinkedIn: [Your LinkedIn Profile](https://linkedin.com/in/yourprofile)
-- Portfolio: [Your Portfolio Website](https://yourportfolio.com)
-
----
-
-## 🙏 Acknowledgments
-
-- Inspired by real-world railway reservation systems (IRCTC, etc.)
-- Built as a Data Structures & Algorithms case study
-- Special thanks to the open-source community
-
----
-
-## 📞 Support
-
-For questions or issues:
-1. Check the relevant `README.md` in each folder
-2. Review the documentation in `/docs`
-3. Open an issue on GitHub
-4. Contact the author
-
----
-
-## 🎯 Roadmap
-
-- [x] Core C++ engine with DSA
-- [x] REST API with Express.js
-- [x] React frontend with Vite
-- [x] Full documentation
-- [ ] Database integration
-- [ ] Authentication system
-- [ ] Admin panel
-- [ ] Mobile app
-- [ ] Advanced analytics
-
----
-
-## ⭐ Show Your Support
-
-If you find this project helpful, please consider giving it a star! ⭐
-
----
-
-**Last Updated:** April 5, 2024  
-**Version:** 1.0.0  
-**Status:** Production Ready ✅
+[MIT](LICENSE)

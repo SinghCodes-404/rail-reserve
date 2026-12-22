@@ -25,7 +25,7 @@ function formatRelativeTime(isoStr) {
 
 function berthShortInfo(b) {
   if (b.status === 'CONFIRMED' && b.berthNumber) return `Berth #${b.berthNumber}`
-  if (b.status === 'RAC' && b.racSlot != null) return `RAC #${b.racSlot + 1}`
+  if (b.status === 'RAC' && b.racPosition != null) return `RAC ${b.racPosition}`
   if (b.status === 'WAITLIST' && b.wlPosition != null) return `WL #${b.wlPosition}`
   return b.status
 }

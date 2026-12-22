@@ -1,27 +1,11 @@
-# Build artifacts
+node_modules/
 core/bin/
 core/build/
-core/*.o
-
-# Runtime data
+frontend/dist/
 bookings.dat
-core/data/train_data.txt
-
-# Node.js
-api/node_modules/
-frontend/node_modules/
-# package-lock.json intentionally tracked — required for npm ci in Docker/Render builds
-
-# Editor
-.vscode/
-.DS_Store
-*.swp
-*.swo
-*~
-
-# Environment
+bookings.dat.tmp
 .env
 .env.local
-
-# Claude Code session files
-.claude/settings.local.json
+.claude/
+.vscode/
+.DS_Store
