@@ -48,7 +48,7 @@ export default function BookingSheet({ start, onClose }) {
         <div className="printer"><Ticket ticket={ticket} print /></div>
         <div className="actions">
           <Link className="button plain" to="/bookings">My bookings</Link>
-          <button onClick={onClose}>Done</button>
+          <button onClick={onClose} autoFocus>Done</button>
         </div>
       </Dialog>
     )
@@ -63,7 +63,7 @@ export default function BookingSheet({ start, onClose }) {
       <p>Night Mail, New Delhi to Mumbai Central, 21:30</p>
       <form onSubmit={submit}>
         <label>Passenger name
-          <input name="name" value={form.name} onChange={set} minLength="2" maxLength="50" autoComplete="name" required autoFocus />
+          <input name="name" value={form.name} onChange={set} minLength="2" maxLength="50" autoComplete="name" required />
         </label>
         <div className="pair">
           <label>Age

@@ -1,6 +1,8 @@
 # RailReserve
 
-A small train reservation system built around the data structures behind it. The booking engine is written in C++, a Node.js API sits in front of it, and a React site lets you book, cancel and look up tickets.
+A small train reservation system built around the data structures behind it. The booking engine is written in C++, a Node.js API sits in front of it, and a React site lets you pick a berth on the coach, look up a ticket and cancel it.
+
+![The full coach, with RAC and waiting list passengers on the platform](docs/coach.png)
 
 It started as a data structures lab project. The interesting part is what happens when somebody cancels: the first passenger in the RAC queue takes the freed berth, and the first passenger on the waiting list takes the RAC place.
 
@@ -31,6 +33,16 @@ Women and passengers aged 60 or over are offered a lower berth first. If none is
 
 An array indexed by berth number would make berth access O(1). The linked list is here because the lab was about linked structures, and with 40 berths the difference cannot be noticed.
 
+## The site
+
+| Find a ticket | My bookings |
+|---|---|
+| ![Station board showing a ticket's status](docs/find.png) | ![Tickets, one of them cancelled and torn](docs/bookings.png) |
+
+The animations are plain CSS and the browser's own animation API, with no UI or animation library. When a cancellation moves people up, [useMoves.js](frontend/src/lib/useMoves.js) compares where each passenger was drawn before and after, and slides them from one place to the other. Animations are off for people who ask their system for reduced motion.
+
+A PNR is enough to cancel a ticket, so the public chart never contains one. Passengers there have an id made with an HMAC of their PNR, which is how the site recognises your own tickets.
+
 ## How the parts talk
 
 ```
@@ -50,7 +62,7 @@ make install
 make dev
 ```
 
-Open http://localhost:5173. To fill the train with made-up passengers, run `make seed` in a second terminal. It clears existing bookings first.
+Open http://localhost:5173. To fill the train with made-up passengers, use "Fill the train" at the bottom of the page, or run `make seed` in a second terminal. Both clear existing bookings first.
 
 The engine also works without the site: `make -C core run` opens a menu in the terminal.
 
@@ -71,19 +83,19 @@ make test
 
 - [core/tests/engine_test.cpp](core/tests/engine_test.cpp) covers booking order, berth preferences, cancelling from each status, the full promotion chain, saving and loading, and 20,000 random operations with a consistency check after each one.
 - [api/test/api.test.js](api/test/api.test.js) runs the API against the real engine, including many requests at once and an engine crash.
-- [frontend/test/explain.test.js](frontend/test/explain.test.js) covers the sentences that explain a cancellation.
+- [frontend/test/tickets.test.js](frontend/test/tickets.test.js) covers how a saved ticket follows its passenger from the waiting list to a berth.
 
 ## API
 
 | Method | Path | Does |
 |---|---|---|
-| POST | `/api/booking/book` | Books a ticket from `name`, `age`, `gender` (`M` or `F`) and `preference` (`LOWER`, `MIDDLE` or `UPPER`) |
+| POST | `/api/booking/book` | Books a ticket from `name`, `age`, `gender` (`M` or `F`) and `preference` (`LOWER`, `MIDDLE` or `UPPER`). An optional `berthNumber` asks for one berth |
 | DELETE | `/api/booking/cancel/:pnr` | Cancels a ticket and lists who was promoted |
 | GET | `/api/status/status/:pnr` | One ticket |
-| GET | `/api/status/chart` | Every berth, and both queues in order |
+| GET | `/api/status/chart` | Every berth, and both queues in order, without PNRs |
 | GET | `/api/status/summary` | Free places |
 | POST | `/api/admin/reset` | Clears all bookings |
-| POST | `/api/admin/demo` | Clears all bookings, then fills the train with made-up passengers |
+| POST | `/api/admin/demo` | Clears all bookings, then fills the train with made-up passengers and returns three of the tickets |
 
 Cancelling a confirmed ticket on a full train returns the chain:
 
@@ -92,8 +104,8 @@ Cancelling a confirmed ticket on a full train returns the chain:
   "success": true,
   "message": "Ticket cancelled",
   "promotions": [
-    { "fromStatus": "RAC", "toStatus": "CONFIRMED", "pnr": "482913", "name": "Priya Nair", "age": 31, "gender": "F", "status": "CONFIRMED", "berthNumber": 1, "berthType": "LOWER" },
-    { "fromStatus": "WAITLIST", "toStatus": "RAC", "pnr": "175502", "name": "Rahul Rao", "age": 44, "gender": "M", "status": "RAC", "racSlot": 0, "racPosition": 18 }
+    { "fromStatus": "RAC", "toStatus": "CONFIRMED", "id": "5f0c1e9ab374", "name": "Priya Nair", "gender": "F", "status": "CONFIRMED", "berthNumber": 1, "berthType": "LOWER" },
+    { "fromStatus": "WAITLIST", "toStatus": "RAC", "id": "c82d40b7716e", "name": "Rahul Rao", "gender": "M", "status": "RAC", "racSlot": 0, "racPosition": 18 }
   ],
   "pnr": "604127"
 }
@@ -111,7 +123,9 @@ core/    C++ engine
 api/     Express API
   src/engine.js              runs the engine process
   src/app.js                 routes
-frontend/  React site (Vite, Tailwind)
+frontend/  React site
+  src/store.jsx              chart, own tickets and the actions on them
+  src/components/Coach.jsx   the train
 ```
 
 ## Limits

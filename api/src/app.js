@@ -38,7 +38,7 @@ function createApp(engine) {
 
   app.use('/api/booking', limit(100));
   app.use('/api/admin', limit(100));
-  app.use('/api/status', limit(300));
+  app.use('/api/status', limit(1000)); // an open page asks every 10 seconds
 
   // Express 4 does not catch rejected promises, so pass them to the error handler.
   const route = (handler) => (req, res, next) => handler(req, res).catch(next);

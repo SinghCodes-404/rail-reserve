@@ -7,6 +7,7 @@ export default function Dialog({ onClose, label, className = '', children }) {
   useEffect(() => {
     const dialog = ref.current
     dialog.showModal()
+    dialog.querySelector('input')?.focus() // otherwise the close button gets it
     return () => dialog.close()
   }, [])
 
