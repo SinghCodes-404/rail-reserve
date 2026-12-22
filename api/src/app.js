@@ -4,6 +4,7 @@ const { rateLimit } = require('express-rate-limit');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const path = require('path');
+const { demoPassengers } = require('./demo');
 const { EngineError } = require('./engine');
 const { InputError, parseBooking, parsePNR } = require('./validate');
 
@@ -60,6 +61,16 @@ function createApp(engine) {
 
   app.post('/api/admin/reset', route(async (req, res) => {
     res.json(await engine.send({ action: 'RESET' }));
+  }));
+
+  // Everything is queued in one go, so no other request can slip in between.
+  app.post('/api/admin/demo', route(async (req, res) => {
+    const replies = await Promise.all([
+      engine.send({ action: 'RESET' }),
+      ...demoPassengers().map((p) => engine.send({ action: 'BOOK', ...p })),
+      engine.send({ action: 'SUMMARY' }),
+    ]);
+    res.json(replies.at(-1));
   }));
 
   app.get('/health', route(async (req, res) => {

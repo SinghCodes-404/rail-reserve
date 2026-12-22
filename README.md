@@ -71,6 +71,7 @@ make test
 
 - [core/tests/engine_test.cpp](core/tests/engine_test.cpp) covers booking order, berth preferences, cancelling from each status, the full promotion chain, saving and loading, and 20,000 random operations with a consistency check after each one.
 - [api/test/api.test.js](api/test/api.test.js) runs the API against the real engine, including many requests at once and an engine crash.
+- [frontend/test/explain.test.js](frontend/test/explain.test.js) covers the sentences that explain a cancellation.
 
 ## API
 
@@ -82,6 +83,7 @@ make test
 | GET | `/api/status/chart` | Every berth, and both queues in order |
 | GET | `/api/status/summary` | Free places |
 | POST | `/api/admin/reset` | Clears all bookings |
+| POST | `/api/admin/demo` | Clears all bookings, then fills the train with made-up passengers |
 
 Cancelling a confirmed ticket on a full train returns the chain:
 

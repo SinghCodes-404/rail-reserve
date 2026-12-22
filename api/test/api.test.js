@@ -88,6 +88,16 @@ test('booking a full train gives 409', async () => {
   assert.match(body.error, /full/);
 });
 
+test('the demo fills the train with different people', async () => {
+  await book('Left over');
+  const { body } = await call('POST', '/api/admin/demo');
+  assert.deepEqual([body.availableBerths, body.racOccupied, body.wlOccupied], [0, 18, 6]);
+  const { confirmed, rac, waitlist } = (await call('GET', '/api/status/chart')).body;
+  const names = [...confirmed, ...rac, ...waitlist].map((p) => p.name);
+  assert.equal(new Set(names).size, 56);
+  assert.ok(!names.includes('Left over'));
+});
+
 test('requests sent together get their own replies', async () => {
   const names = Array.from({ length: 40 }, (_, i) => `Person ${i}`);
   const replies = await Promise.all(names.map((name) => book(name)));
