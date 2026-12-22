@@ -1,29 +1,3 @@
-/*
- * ============================================================================
- * FILE: main.cpp
- * DESCRIPTION: Interactive CLI menu + JSON Server for Railway Reservation System
- * 
- * Features:
- * 1. Interactive CLI mode (default):
- *    - ASCII art header with ANSI colors
- *    - Menu-driven interface (Book/Cancel/Status/Chart/Summary/Demo/Exit)
- *    - User input validation and error handling
- *    - Automatic demo with 45 passengers and promotion chain
- *    - Color-coded output (Green=CONFIRMED, Yellow=RAC, Red=WAITLIST)
- * 
- * 2. JSON Server mode (--server flag):
- *    - Machine-readable JSON commands via stdin
- *    - JSON responses via stdout (one per line)
- *    - No ANSI colors in server mode
- *    - Suitable for API bridge communication
- * 
- * Usage:
- *   ./bin/railway           (interactive CLI mode)
- *   ./bin/railway --server  (JSON server mode)
- * 
- * ============================================================================
- */
-
 #include "include/booking_engine.h"
 #include <iostream>
 #include <iomanip>
@@ -33,9 +7,6 @@
 
 using namespace std;
 
-// ============================================================================
-// ANSI COLOR CODES
-// ============================================================================
 #define COLOR_GREEN     "\033[32m"
 #define COLOR_YELLOW    "\033[33m"
 #define COLOR_RED       "\033[31m"
@@ -43,13 +14,6 @@ using namespace std;
 #define COLOR_RESET     "\033[0m"
 #define COLOR_BOLD      "\033[1m"
 
-// ============================================================================
-// JSON SERVER MODE HELPER FUNCTIONS
-// ============================================================================
-
-/*
- * Helper: Escape quotes in JSON string values
- */
 string escapeJSON(const string& input) {
     string result;
     for (char c : input) {
@@ -62,18 +26,15 @@ string escapeJSON(const string& input) {
     return result;
 }
 
-/*
- * Convert Passenger object to JSON string (compact, no colors)
- */
 string passengerToJSON(Passenger& p) {
     stringstream ss;
     ss << "{\"name\":\"" << escapeJSON(p.name) << "\",";
     ss << "\"age\":" << p.age << ",";
     ss << "\"gender\":\"" << p.gender << "\",";
     ss << "\"pnr\":\"" << p.pnr << "\",";
-    ss << "\"status\":\"" << (p.status == PassengerStatus::CONFIRMED ? "CONFIRMED" : 
+    ss << "\"status\":\"" << (p.status == PassengerStatus::CONFIRMED ? "CONFIRMED" :
                                p.status == PassengerStatus::RAC ? "RAC" : "WAITLIST") << "\"";
-    
+
     if (p.status == PassengerStatus::CONFIRMED) {
         ss << ",\"berthNumber\":" << p.berthNumber;
     } else if (p.status == PassengerStatus::RAC) {
@@ -85,10 +46,6 @@ string passengerToJSON(Passenger& p) {
     return ss.str();
 }
 
-/*
- * Parse incoming JSON command from stdin
- * Supports: BOOK, CANCEL, STATUS, CHART, SUMMARY, EXIT
- */
 struct JSONCommand {
     string action;
     string name;
@@ -106,8 +63,7 @@ JSONCommand parseCommand(const string& line) {
     cmd.gender = 'M';
     cmd.preference = "LOWER";
     cmd.pnr = "";
-    
-    // Parse action (required)
+
     size_t action_pos = line.find("\"action\"");
     if (action_pos != string::npos) {
         size_t start = line.find("\"", action_pos + 8) + 1;
@@ -116,8 +72,7 @@ JSONCommand parseCommand(const string& line) {
             cmd.action = line.substr(start, end - start);
         }
     }
-    
-    // Parse name (for BOOK)
+
     size_t name_pos = line.find("\"name\"");
     if (name_pos != string::npos) {
         size_t start = line.find("\"", name_pos + 6) + 1;
@@ -126,8 +81,7 @@ JSONCommand parseCommand(const string& line) {
             cmd.name = line.substr(start, end - start);
         }
     }
-    
-    // Parse age (for BOOK)
+
     size_t age_pos = line.find("\"age\"");
     if (age_pos != string::npos) {
         size_t start = line.find(":", age_pos) + 1;
@@ -139,8 +93,7 @@ JSONCommand parseCommand(const string& line) {
             } catch (...) { }
         }
     }
-    
-    // Parse gender (for BOOK)
+
     size_t gender_pos = line.find("\"gender\"");
     if (gender_pos != string::npos) {
         size_t start = line.find("\"", gender_pos + 8) + 1;
@@ -148,8 +101,7 @@ JSONCommand parseCommand(const string& line) {
             cmd.gender = toupper(line[start]);
         }
     }
-    
-    // Parse preference (for BOOK)
+
     size_t pref_pos = line.find("\"preference\"");
     if (pref_pos != string::npos) {
         size_t start = line.find("\"", pref_pos + 12) + 1;
@@ -158,8 +110,7 @@ JSONCommand parseCommand(const string& line) {
             cmd.preference = line.substr(start, end - start);
         }
     }
-    
-    // Parse PNR (for CANCEL, STATUS)
+
     size_t pnr_pos = line.find("\"pnr\"");
     if (pnr_pos != string::npos) {
         size_t start = line.find("\"", pnr_pos + 5) + 1;
@@ -168,46 +119,36 @@ JSONCommand parseCommand(const string& line) {
             cmd.pnr = line.substr(start, end - start);
         }
     }
-    
+
     return cmd;
 }
 
-/*
- * SERVER MODE: Main JSON command loop
- * Reads JSON commands from stdin, processes them, outputs JSON responses
- */
 void runServerMode(BookingEngine*& engine) {
     string line;
-    
-    // Get the bookings.dat file path (same directory as binary)
-    // For simplicity, use relative path from current directory
+
     string bookingFile = "bookings.dat";
-    
-    // Load previous bookings
+
     engine->loadFromFile(bookingFile);
-    
+
     while (getline(cin, line)) {
         if (line.empty()) continue;
-        
+
         JSONCommand cmd = parseCommand(line);
-        
-        // Action: BOOK
+
         if (cmd.action == "BOOK") {
             if (cmd.name.empty() || cmd.age <= 0 || cmd.age > 100) {
                 cout << "{\"success\":false,\"error\":\"Invalid input: name/age required\"}" << endl;
                 cout.flush();
                 continue;
             }
-            
+
             string pnr = engine->bookTicket(cmd.name, cmd.age, cmd.gender, cmd.preference);
-            
+
             if (pnr == "FAILED") {
                 cout << "{\"success\":false,\"error\":\"All berths, RAC and Waiting List are full\"}" << endl;
             } else {
-                // Save bookings to file after successful booking
                 engine->saveToFile(bookingFile);
-                
-                // Get the passenger object to get all details
+
                 Passenger* passenger = engine->getPassenger(pnr);
                 if (passenger == nullptr) {
                     cout << "{\"success\":false,\"error\":\"Failed to retrieve booking details\"}" << endl;
@@ -219,8 +160,7 @@ void runServerMode(BookingEngine*& engine) {
                        << "\"age\":" << passenger->age << ","
                        << "\"gender\":\"" << passenger->gender << "\","
                        << "\"status\":\"";
-                    
-                    // Add status-specific fields
+
                     if (passenger->status == PassengerStatus::CONFIRMED) {
                         ss << "CONFIRMED\","
                            << "\"berthNumber\":" << passenger->berthNumber << ","
@@ -232,15 +172,14 @@ void runServerMode(BookingEngine*& engine) {
                         ss << "WAITLIST\","
                            << "\"wlPosition\":" << (passenger->wlPosition + 1);
                     }
-                    
+
                     ss << "}";
                     cout << ss.str() << endl;
                 }
             }
             cout.flush();
         }
-        
-        // Action: CANCEL
+
         else if (cmd.action == "CANCEL") {
             if (cmd.pnr.empty()) {
                 cout << "{\"success\":false,\"error\":\"PNR required\"}" << endl;
@@ -249,7 +188,6 @@ void runServerMode(BookingEngine*& engine) {
                 if (cancelled) {
                     engine->saveToFile(bookingFile);
 
-                    // Build promotions array from cancellation result
                     stringstream ss;
                     ss << "{\"success\":true,\"message\":\"Ticket cancelled\",\"promotions\":[";
                     const auto& promos = engine->getLastPromotions();
@@ -272,8 +210,7 @@ void runServerMode(BookingEngine*& engine) {
             }
             cout.flush();
         }
-        
-        // Action: STATUS
+
         else if (cmd.action == "STATUS") {
             if (cmd.pnr.empty()) {
                 cout << "{\"success\":false,\"error\":\"PNR required\"}" << endl;
@@ -289,7 +226,7 @@ void runServerMode(BookingEngine*& engine) {
                        << "\"age\":" << passenger->age << ","
                        << "\"gender\":\"" << passenger->gender << "\","
                        << "\"status\":\"";
-                    
+
                     if (passenger->status == PassengerStatus::CONFIRMED) {
                         ss << "CONFIRMED"
                            << "\",\"berthNumber\":" << passenger->berthNumber
@@ -301,15 +238,14 @@ void runServerMode(BookingEngine*& engine) {
                     } else {
                         ss << "CANCELLED";
                     }
-                    
+
                     ss << "}}";
                     cout << ss.str() << endl;
                 }
             }
             cout.flush();
         }
-        
-        // Action: CHART
+
         else if (cmd.action == "CHART") {
             ConfirmedList* cl = engine->getConfirmedList();
             RACManager* rm = engine->getRACManager();
@@ -318,18 +254,15 @@ void runServerMode(BookingEngine*& engine) {
             stringstream ss;
             ss << "{\"success\":true,\"confirmed\":[";
 
-            // Iterate confirmed berths (skip SIDE_LOWER — those are RAC slots)
             int rawTotal = engine->getRawTotalBerths();
             bool first = true;
             for (int b = 1; b <= rawTotal; ++b) {
-                // Derive berth type from number (same layout as ConfirmedList::getBerthType)
                 string bType;
                 if ((b >= 1 && b <= 8) || (b >= 25 && b <= 32)) bType = "LOWER";
                 else if (b >= 9 && b <= 16) bType = "MIDDLE";
                 else if (b >= 17 && b <= 24) bType = "UPPER";
                 else bType = "SIDE_LOWER";
 
-                // SIDE_LOWER berths are RAC slots — exclude from confirmed section
                 if (bType == "SIDE_LOWER") continue;
 
                 if (!first) ss << ",";
@@ -352,13 +285,11 @@ void runServerMode(BookingEngine*& engine) {
 
             ss << "],\"rac\":[";
 
-            // Iterate RAC passengers (scan all slots, output non-null)
             first = true;
             {
                 Passenger** racQueue = rm->getPassengers();
                 int racCap = rm->getCapacity();
-                // We don't have access to 'front' directly, but we can scan all slots
-                // and output non-null ones. Order doesn't strictly matter for chart display.
+
                 for (int i = 0; i < racCap; ++i) {
                     if (racQueue[i] != nullptr) {
                         if (!first) ss << ",";
@@ -375,7 +306,6 @@ void runServerMode(BookingEngine*& engine) {
 
             ss << "],\"waitlist\":[";
 
-            // Iterate WL passengers
             first = true;
             for (int i = 0; i < wm->getCount(); ++i) {
                 Passenger* p = wm->getPassengerByIndex(i);
@@ -392,7 +322,7 @@ void runServerMode(BookingEngine*& engine) {
 
             ss << "],\"stats\":{"
                << "\"confirmedOccupied\":" << cl->getOccupiedCount()
-               << ",\"confirmedTotal\":" << cl->getTotalBerths()  // 32 (non-SIDE_LOWER)
+               << ",\"confirmedTotal\":" << cl->getTotalBerths()
                << ",\"racOccupied\":" << rm->getCount()
                << ",\"racTotal\":" << rm->getCapacity()
                << ",\"wlOccupied\":" << wm->getCount()
@@ -403,7 +333,6 @@ void runServerMode(BookingEngine*& engine) {
             cout.flush();
         }
 
-        // Action: SUMMARY
         else if (cmd.action == "SUMMARY") {
             int availableBerths = engine->getAvailableBerths();
             int racOccupied = engine->getRACCount();
@@ -423,13 +352,10 @@ void runServerMode(BookingEngine*& engine) {
             cout << ss.str() << endl;
             cout.flush();
         }
-        
-        // Action: RESET — reinitialize entire engine state (for demo/testing)
+
         else if (cmd.action == "RESET") {
-            // Delete existing bookings file so the new engine starts fresh
             std::remove(bookingFile.c_str());
 
-            // Destroy the old engine and create a fresh one
             delete engine;
             engine = new BookingEngine(40);
 
@@ -437,14 +363,12 @@ void runServerMode(BookingEngine*& engine) {
             cout.flush();
         }
 
-        // Action: EXIT
         else if (cmd.action == "EXIT") {
             cout << "{\"success\":true,\"message\":\"Server shutting down\"}" << endl;
             cout.flush();
             break;
         }
 
-        // Unknown action
         else {
             cout << "{\"success\":false,\"error\":\"Unknown action: " << escapeJSON(cmd.action) << "\"}" << endl;
             cout.flush();
@@ -452,19 +376,12 @@ void runServerMode(BookingEngine*& engine) {
     }
 }
 
-// ============================================================================
-// ANSI COLOR CODES
-// ============================================================================
 #define COLOR_GREEN     "\033[32m"
 #define COLOR_YELLOW    "\033[33m"
 #define COLOR_RED       "\033[31m"
 #define COLOR_CYAN      "\033[36m"
 #define COLOR_RESET     "\033[0m"
 #define COLOR_BOLD      "\033[1m"
-
-// ============================================================================
-// HELPER FUNCTIONS FOR UI
-// ============================================================================
 
 void printHeader() {
     cout << "\n";
@@ -484,7 +401,7 @@ void printMenu() {
     cout << "\n" << COLOR_BOLD << "═══════════════════════════════════════════════════════════════" << COLOR_RESET << "\n";
     cout << COLOR_BOLD << "                         MAIN MENU" << COLOR_RESET << "\n";
     cout << COLOR_BOLD << "═══════════════════════════════════════════════════════════════" << COLOR_RESET << "\n\n";
-    
+
     cout << "  " << COLOR_CYAN << "1" << COLOR_RESET << " - Book Ticket\n";
     cout << "  " << COLOR_CYAN << "2" << COLOR_RESET << " - Cancel Ticket (by PNR)\n";
     cout << "  " << COLOR_CYAN << "3" << COLOR_RESET << " - Check PNR Status\n";
@@ -492,7 +409,7 @@ void printMenu() {
     cout << "  " << COLOR_CYAN << "5" << COLOR_RESET << " - View Availability Summary\n";
     cout << "  " << COLOR_CYAN << "6" << COLOR_RESET << " - Run Auto Demo (45 passengers + cancellations)\n";
     cout << "  " << COLOR_CYAN << "0" << COLOR_RESET << " - Exit\n\n";
-    
+
     cout << COLOR_BOLD << "═══════════════════════════════════════════════════════════════" << COLOR_RESET << "\n";
     cout << "Enter your choice: ";
 }
@@ -539,9 +456,9 @@ string getPreferenceInput() {
     while (true) {
         cout << "Enter seat preference (LOWER/MIDDLE/UPPER/SIDE_LOWER): ";
         cin >> pref;
-        
+
         for (auto& c : pref) c = toupper(c);
-        
+
         if (pref == "LOWER" || pref == "MIDDLE" || pref == "UPPER" || pref == "SIDE_LOWER") {
             return pref;
         }
@@ -561,28 +478,24 @@ string getPNRInput() {
     }
 }
 
-// ============================================================================
-// MAIN INTERACTIVE FUNCTIONS
-// ============================================================================
-
 void bookTicketMenu(BookingEngine* engine) {
     printSectionHeader("BOOK TICKET");
     printSeparator();
-    
+
     string name;
     cout << "Enter passenger name: ";
     cin.ignore();
     getline(cin, name);
-    
+
     int age = getAgeInput();
     char gender = getGenderInput();
     string preference = getPreferenceInput();
-    
+
     cout << "\n" << COLOR_BOLD << "Processing booking..." << COLOR_RESET << "\n";
     printSeparator();
-    
+
     string pnr = engine->bookTicket(name, age, gender, preference);
-    
+
     cout << "\n";
     if (pnr != "BOOKING_FAILED") {
         cout << COLOR_GREEN << COLOR_BOLD << "✓ BOOKING SUCCESSFUL" << COLOR_RESET << "\n";
@@ -598,15 +511,15 @@ void bookTicketMenu(BookingEngine* engine) {
 void cancelTicketMenu(BookingEngine* engine) {
     printSectionHeader("CANCEL TICKET");
     printSeparator();
-    
+
     string pnr = getPNRInput();
-    
+
     cout << "\n" << COLOR_BOLD << "Processing cancellation..." << COLOR_RESET << "\n";
     cout << COLOR_BOLD << "Please note: Promotion chain will be executed automatically" << COLOR_RESET << "\n";
     printSeparator();
-    
+
     bool success = engine->cancelTicket(pnr);
-    
+
     cout << "\n";
     if (success) {
         cout << COLOR_GREEN << COLOR_BOLD << "✓ CANCELLATION SUCCESSFUL" << COLOR_RESET << "\n";
@@ -620,16 +533,16 @@ void cancelTicketMenu(BookingEngine* engine) {
 void checkPNRStatusMenu(BookingEngine* engine) {
     printSectionHeader("CHECK PNR STATUS");
     printSeparator();
-    
+
     string pnr = getPNRInput();
-    
+
     cout << "\n" << COLOR_BOLD << "Retrieving status (O(1) lookup)..." << COLOR_RESET << "\n";
     printSeparator();
-    
+
     string status = engine->getPNRStatus(pnr);
-    
+
     cout << "\nPNR: " << COLOR_BOLD << pnr << COLOR_RESET << "\n";
-    
+
     if (status == "NOT_FOUND") {
         cout << COLOR_RED << "Status: NOT FOUND" << COLOR_RESET << "\n";
     } else {
@@ -653,10 +566,10 @@ void viewAvailabilitySummaryMenu(BookingEngine* engine) {
 void runDemoMenu(BookingEngine* engine) {
     printSectionHeader("AUTOMATED DEMO: 45 PASSENGERS + PROMOTION CHAIN");
     printSeparator();
-    
+
     cout << "\n" << COLOR_BOLD << "Phase 1: Booking 45 passengers with varied preferences" << COLOR_RESET << "\n";
     printSeparator();
-    
+
     struct TestPassenger {
         string name;
         int age;
@@ -673,7 +586,7 @@ void runDemoMenu(BookingEngine* engine) {
         {"Neha Singh", 26, 'F', "MIDDLE"},
         {"Mohit Verma", 39, 'M', "LOWER"},
         {"Divya Nair", 33, 'F', "UPPER"},
-        
+
         {"Suresh Kumar", 52, 'M', "MIDDLE"},
         {"Meera Gupta", 29, 'F', "LOWER"},
         {"Vikram Singh", 47, 'M', "UPPER"},
@@ -684,7 +597,7 @@ void runDemoMenu(BookingEngine* engine) {
         {"Simran Patel", 30, 'F', "LOWER"},
         {"Deepak Sinha", 44, 'M', "MIDDLE"},
         {"Esha Verma", 32, 'F', "UPPER"},
-        
+
         {"Nikhil Gupta", 36, 'M', "LOWER"},
         {"Preeti Nair", 27, 'F', "MIDDLE"},
         {"Arun Singh", 50, 'M', "UPPER"},
@@ -695,7 +608,7 @@ void runDemoMenu(BookingEngine* engine) {
         {"Eesha Sharma", 29, 'F', "MIDDLE"},
         {"Faisal Khan", 40, 'M', "UPPER"},
         {"Gita Verma", 31, 'F', "LOWER"},
-        
+
         {"Harish Kumar", 48, 'M', "MIDDLE"},
         {"Ishita Singh", 26, 'F', "UPPER"},
         {"Javed Ahmed", 38, 'M', "LOWER"},
@@ -706,17 +619,17 @@ void runDemoMenu(BookingEngine* engine) {
         {"Olivia Sharma", 24, 'F', "UPPER"},
         {"Prakash Iyer", 49, 'M', "LOWER"},
         {"Qasim Khan", 35, 'M', "MIDDLE"},
-        
+
         {"Rahul Gupta", 39, 'M', "UPPER"},
         {"Sunita Verma", 28, 'F', "LOWER"},
         {"Tomar Singh", 44, 'M', "MIDDLE"},
         {"Usha Nair", 32, 'F', "UPPER"},
         {"Vikram Desai", 47, 'M', "LOWER"}
     };
-    
+
     string bookedPNRs[45];
     int bookedCount = 0;
-    
+
     for (int i = 0; i < 45; i++) {
         string pnr = engine->bookTicket(
             passengers[i].name,
@@ -724,63 +637,52 @@ void runDemoMenu(BookingEngine* engine) {
             passengers[i].gender,
             passengers[i].preference
         );
-        
+
         if (pnr != "BOOKING_FAILED") {
             bookedPNRs[i] = pnr;
             bookedCount++;
         }
     }
-    
+
     cout << "\n" << COLOR_BOLD << "✓ Booked " << bookedCount << "/45 passengers" << COLOR_RESET << "\n";
     cout << "  - Confirmed: 40, RAC: 5, Waitlist: " << (bookedCount - 45) << "\n";
     printSeparator();
-    
+
     cout << "\n" << COLOR_BOLD << "Current System State:" << COLOR_RESET << "\n";
     engine->printAvailabilitySummary();
-    
+
     cout << "\n" << COLOR_BOLD << "Phase 2: Cancelling specific passengers to trigger promotions" << COLOR_RESET << "\n";
     printSeparator();
-    
+
     cout << "\n" << COLOR_BOLD << COLOR_RED << "CANCELLATION 1: Rajesh Kumar (Berth #1)" << COLOR_RESET << "\n";
     engine->cancelTicket(bookedPNRs[0]);
-    
+
     cout << "\n" << COLOR_BOLD << COLOR_RED << "CANCELLATION 2: Priya Singh (Berth #9)" << COLOR_RESET << "\n";
     engine->cancelTicket(bookedPNRs[1]);
-    
+
     cout << "\n" << COLOR_BOLD << COLOR_RED << "CANCELLATION 3: Amit Patel (Berth #17)" << COLOR_RESET << "\n";
     engine->cancelTicket(bookedPNRs[2]);
-    
+
     printSeparator();
     cout << "\n" << COLOR_BOLD << "Final System State After Promotions:" << COLOR_RESET << "\n";
     engine->printAvailabilitySummary();
-    
+
     cout << "\n" << COLOR_BOLD << COLOR_GREEN << "✓ DEMO COMPLETED SUCCESSFULLY" << COLOR_RESET << "\n";
     printSeparator();
 }
 
-// ============================================================================
-// MAIN PROGRAM
-// ============================================================================
-
 int main(int argc, char* argv[]) {
     BookingEngine* engine = new BookingEngine(40);
-    
-    // ========================================================================
-    // CHECK FOR --SERVER FLAG (JSON mode)
-    // ========================================================================
+
     if (argc > 1 && string(argv[1]) == "--server") {
-        // JSON SERVER MODE: No interactive menu, pure stdin/stdout JSON
         runServerMode(engine);
         delete engine;
         return 0;
     }
-    
-    // ========================================================================
-    // INTERACTIVE CLI MODE (default)
-    // ========================================================================
+
     printHeader();
-    
-    cout << COLOR_CYAN << COLOR_BOLD 
+
+    cout << COLOR_CYAN << COLOR_BOLD
          << "Welcome to the Indian Railway Reservation System!\n"
          << "This system demonstrates advanced DSA concepts:\n"
          << "  • DoublyLinkedList for confirmed berths\n"
@@ -788,14 +690,14 @@ int main(int argc, char* argv[]) {
          << "  • LinearQueue for waiting list\n"
          << "  • HashMap for O(1) PNR lookups\n"
          << COLOR_RESET << "\n";
-    
+
     int choice;
     bool running = true;
-    
+
     while (running) {
         printMenu();
         cin >> choice;
-        
+
         switch (choice) {
             case 1:
                 bookTicketMenu(engine);
@@ -816,7 +718,7 @@ int main(int argc, char* argv[]) {
                 runDemoMenu(engine);
                 break;
             case 0:
-                cout << "\n" << COLOR_CYAN << COLOR_BOLD 
+                cout << "\n" << COLOR_CYAN << COLOR_BOLD
                      << "Thank you for using Indian Railway Reservation System!\n"
                      << "Exiting...\n"
                      << COLOR_RESET << "\n";
@@ -826,8 +728,8 @@ int main(int argc, char* argv[]) {
                 cout << COLOR_RED << "Invalid choice! Please enter 0-6." << COLOR_RESET << "\n";
         }
     }
-    
+
     delete engine;
-    
+
     return 0;
 }

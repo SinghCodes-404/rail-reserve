@@ -1,21 +1,5 @@
-/*
- * ============================================================================
- * FILE: api/src/controllers/adminController.js
- * DESCRIPTION: Admin operations — system reset for demo/testing
- * ============================================================================
- */
-
 const engineService = require('../services/engineService');
 
-/**
- * resetSystem(req, res): Clear all bookings and reinitialize the engine.
- *
- * POST /api/admin/reset
- *
- * Responses:
- *   200: { success: true, message: "System reset. All bookings cleared." }
- *   503: Engine unavailable
- */
 async function resetSystem(req, res) {
     try {
         const result = await engineService.resetEngine();

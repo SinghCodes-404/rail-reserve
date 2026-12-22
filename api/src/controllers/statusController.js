@@ -1,28 +1,5 @@
-/*
- * ============================================================================
- * FILE: api/src/controllers/statusController.js
- * DESCRIPTION: Status and inquiry controller - handles PNR status, chart, and summary queries
- *
- * This controller manages:
- * 1. PNR status queries
- * 2. Train chart retrieval
- * 3. Availability summary
- * 4. Input validation and error handling
- * 5. Response formatting with timestamps
- *
- * ============================================================================
- */
-
 const engineService = require('../services/engineService');
 
-// ============================================================================
-// VALIDATION HELPERS
-// ============================================================================
-
-/**
- * Validates PNR (6-digit string)
- * Requirements: exactly 6 digits
- */
 function validatePNR(pnr) {
     if (!pnr) {
         return { valid: false, error: 'PNR is required' };
@@ -36,27 +13,9 @@ function validatePNR(pnr) {
     return { valid: true, value: pnr };
 }
 
-// ============================================================================
-// PUBLIC CONTROLLER FUNCTIONS
-// ============================================================================
-
-/**
- * getPNRStatus(req, res): Get status of a specific PNR
- *
- * Request params: pnr (6-digit string)
- * Response codes:
- *   200: Status retrieved successfully
- *   400: Invalid PNR format
- *   404: PNR not found
- *   503: Engine unavailable
- */
 async function getPNRStatus(req, res) {
     try {
         const { pnr } = req.params;
-
-        // ====================================================================
-        // VALIDATION STAGE
-        // ====================================================================
 
         const pnrValidation = validatePNR(pnr);
         if (!pnrValidation.valid) {
@@ -66,36 +25,23 @@ async function getPNRStatus(req, res) {
             });
         }
 
-        // ====================================================================
-        // ENGINE CALL
-        // ====================================================================
-
         const result = await engineService.getPNRStatus(pnrValidation.value);
 
-        // ====================================================================
-        // RESPONSE HANDLING
-        // ====================================================================
-
         if (result.success && result.passenger) {
-            // Status found
             res.status(200).json({
                 success: true,
                 passenger: result.passenger,
                 queriedAt: new Date().toISOString()
             });
         } else {
-            // Not found
             res.status(404).json({
                 error: 'PNR not found',
                 pnr: pnrValidation.value
             });
         }
-
     } catch (err) {
-        // Log the error for debugging
         console.error('[StatusController] getPNRStatus error:', err.message);
 
-        // Return clean error message to client
         if (err.message.includes('Engine process not running')) {
             res.status(503).json({
                 error: 'Status service unavailable',
@@ -115,28 +61,11 @@ async function getPNRStatus(req, res) {
     }
 }
 
-/**
- * getChart(req, res): Get the full train chart
- *
- * No params. Returns all confirmed, RAC, and waitlist passengers.
- * Response codes:
- *   200: Chart retrieved successfully
- *   503: Engine unavailable
- */
 async function getChart(req, res) {
     try {
-        // ====================================================================
-        // ENGINE CALL
-        // ====================================================================
-
         const result = await engineService.getChart();
 
-        // ====================================================================
-        // RESPONSE HANDLING
-        // ====================================================================
-
         if (result.success) {
-            // Chart retrieved
             res.status(200).json({
                 success: true,
                 confirmed: result.confirmed || [],
@@ -153,18 +82,14 @@ async function getChart(req, res) {
                 }
             });
         } else {
-            // Error from engine
             res.status(503).json({
                 error: 'Chart retrieval failed',
                 reason: result.error || 'Unknown error'
             });
         }
-
     } catch (err) {
-        // Log the error for debugging
         console.error('[StatusController] getChart error:', err.message);
 
-        // Return clean error message to client
         if (err.message.includes('Engine process not running')) {
             res.status(503).json({
                 error: 'Chart service unavailable',
@@ -184,29 +109,13 @@ async function getChart(req, res) {
     }
 }
 
-/**
- * getSummary(req, res): Get availability summary
- *
- * No params. Returns berth availability and capacity information.
- * Response codes:
- *   200: Summary retrieved successfully
- *   503: Engine unavailable
- */
 async function getSummary(req, res) {
     try {
-        // ====================================================================
-        // ENGINE CALL
-        // ====================================================================
-
         const result = await engineService.getSummary();
-
-        // ====================================================================
-        // RESPONSE HANDLING
-        // ====================================================================
 
         if (result.success) {
             const totalCap = result.totalCapacity || 32;
-            // Summary retrieved
+
             res.status(200).json({
                 success: true,
                 availableBerths: result.availableBerths || 0,
@@ -236,18 +145,14 @@ async function getSummary(req, res) {
                 timestamp: new Date().toISOString()
             });
         } else {
-            // Error from engine
             res.status(503).json({
                 error: 'Summary retrieval failed',
                 reason: result.error || 'Unknown error'
             });
         }
-
     } catch (err) {
-        // Log the error for debugging
         console.error('[StatusController] getSummary error:', err.message);
 
-        // Return clean error message to client
         if (err.message.includes('Engine process not running')) {
             res.status(503).json({
                 error: 'Summary service unavailable',
@@ -266,10 +171,6 @@ async function getSummary(req, res) {
         }
     }
 }
-
-// ============================================================================
-// MODULE EXPORTS
-// ============================================================================
 
 module.exports = {
     getPNRStatus,

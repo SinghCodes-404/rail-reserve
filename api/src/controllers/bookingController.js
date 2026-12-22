@@ -1,27 +1,5 @@
-/*
- * ============================================================================
- * FILE: api/src/controllers/bookingController.js
- * DESCRIPTION: Booking operations controller - handles ticket booking and cancellation
- *
- * This controller manages:
- * 1. Input validation (name, age, gender, preference)
- * 2. Communication with engineService
- * 3. Error handling and response formatting
- * 4. HTTP status codes
- *
- * ============================================================================
- */
-
 const engineService = require('../services/engineService');
 
-// ============================================================================
-// VALIDATION HELPERS
-// ============================================================================
-
-/**
- * Validates passenger name
- * Requirements: required, string, 2-50 characters
- */
 function validateName(name) {
     if (!name) {
         return { valid: false, error: 'Name is required' };
@@ -39,15 +17,11 @@ function validateName(name) {
     return { valid: true, value: trimmed };
 }
 
-/**
- * Validates passenger age
- * Requirements: required, integer, 1-120
- */
 function validateAge(age) {
     if (age === undefined || age === null || age === '') {
         return { valid: false, error: 'Age is required' };
     }
-    
+
     const ageNum = Number(age);
     if (!Number.isInteger(ageNum)) {
         return { valid: false, error: 'Age must be an integer' };
@@ -58,10 +32,6 @@ function validateAge(age) {
     return { valid: true, value: ageNum };
 }
 
-/**
- * Validates passenger gender
- * Requirements: required, "M" or "F"
- */
 function validateGender(gender) {
     if (!gender) {
         return { valid: false, error: 'Gender is required' };
@@ -76,10 +46,6 @@ function validateGender(gender) {
     return { valid: true, value: upper };
 }
 
-/**
- * Validates berth preference
- * Requirements: required, "LOWER", "MIDDLE", or "UPPER"
- */
 function validatePreference(preference) {
     if (!preference) {
         return { valid: false, error: 'Preference is required' };
@@ -94,10 +60,6 @@ function validatePreference(preference) {
     return { valid: true, value: upper };
 }
 
-/**
- * Validates PNR (6-digit string)
- * Requirements: exactly 6 digits
- */
 function validatePNR(pnr) {
     if (!pnr) {
         return { valid: false, error: 'PNR is required' };
@@ -111,28 +73,10 @@ function validatePNR(pnr) {
     return { valid: true, value: pnr };
 }
 
-// ============================================================================
-// PUBLIC CONTROLLER FUNCTIONS
-// ============================================================================
-
-/**
- * bookTicket(req, res): Book a new ticket
- *
- * Request body: { name, age, gender, preference }
- * Response codes:
- *   201: Ticket booked successfully
- *   400: Validation error
- *   503: Engine unavailable
- */
 async function bookTicket(req, res) {
     try {
         const { name, age, gender, preference } = req.body;
 
-        // ====================================================================
-        // VALIDATION STAGE
-        // ====================================================================
-
-        // Validate name
         const nameValidation = validateName(name);
         if (!nameValidation.valid) {
             return res.status(400).json({
@@ -141,7 +85,6 @@ async function bookTicket(req, res) {
             });
         }
 
-        // Validate age
         const ageValidation = validateAge(age);
         if (!ageValidation.valid) {
             return res.status(400).json({
@@ -150,7 +93,6 @@ async function bookTicket(req, res) {
             });
         }
 
-        // Validate gender
         const genderValidation = validateGender(gender);
         if (!genderValidation.valid) {
             return res.status(400).json({
@@ -159,7 +101,6 @@ async function bookTicket(req, res) {
             });
         }
 
-        // Validate preference
         const preferenceValidation = validatePreference(preference);
         if (!preferenceValidation.valid) {
             return res.status(400).json({
@@ -168,10 +109,6 @@ async function bookTicket(req, res) {
             });
         }
 
-        // ====================================================================
-        // ENGINE CALL
-        // ====================================================================
-
         const result = await engineService.bookTicket({
             name: nameValidation.value,
             age: ageValidation.value,
@@ -179,30 +116,20 @@ async function bookTicket(req, res) {
             preference: preferenceValidation.value
         });
 
-        // ====================================================================
-        // RESPONSE HANDLING
-        // ====================================================================
-
         if (result.success) {
             if (result.status === 'CONFIRMED') {
-                // Berth assigned — 201 Created
                 res.status(201).json(result);
             } else if (result.status === 'RAC' || result.status === 'WAITLIST') {
-                // Accepted but not yet confirmed — 202 Accepted
                 res.status(202).json(result);
             } else {
                 res.status(201).json(result);
             }
         } else {
-            // All lists full — booking was not accepted
             res.status(422).json(result);
         }
-
     } catch (err) {
-        // Log the error for debugging
         console.error('[BookingController] bookTicket error:', err.message);
 
-        // Return clean error message to client
         if (err.message.includes('Engine process not running')) {
             res.status(503).json({
                 error: 'Booking engine unavailable',
@@ -222,23 +149,9 @@ async function bookTicket(req, res) {
     }
 }
 
-/**
- * cancelTicket(req, res): Cancel an existing booking
- *
- * Request params: pnr (6-digit string)
- * Response codes:
- *   200: Ticket cancelled successfully
- *   400: Invalid PNR format
- *   404: PNR not found
- *   503: Engine unavailable
- */
 async function cancelTicket(req, res) {
     try {
         const { pnr } = req.params;
-
-        // ====================================================================
-        // VALIDATION STAGE
-        // ====================================================================
 
         const pnrValidation = validatePNR(pnr);
         if (!pnrValidation.valid) {
@@ -248,18 +161,9 @@ async function cancelTicket(req, res) {
             });
         }
 
-        // ====================================================================
-        // ENGINE CALL
-        // ====================================================================
-
         const result = await engineService.cancelTicket(pnrValidation.value);
 
-        // ====================================================================
-        // RESPONSE HANDLING
-        // ====================================================================
-
         if (result.success) {
-            // Cancellation successful
             res.status(200).json({
                 success: true,
                 message: result.message,
@@ -267,26 +171,21 @@ async function cancelTicket(req, res) {
                 promotions: result.promotions || []
             });
         } else {
-            // Check if it's a "not found" error
             if (result.error && result.error.toLowerCase().includes('not found')) {
                 res.status(404).json({
                     error: 'PNR not found',
                     pnr: pnrValidation.value
                 });
             } else {
-                // Some other error
                 res.status(400).json({
                     error: result.error || 'Cancellation failed',
                     pnr: pnrValidation.value
                 });
             }
         }
-
     } catch (err) {
-        // Log the error for debugging
         console.error('[BookingController] cancelTicket error:', err.message);
 
-        // Return clean error message to client
         if (err.message.includes('Engine process not running')) {
             res.status(503).json({
                 error: 'Booking engine unavailable',
@@ -305,10 +204,6 @@ async function cancelTicket(req, res) {
         }
     }
 }
-
-// ============================================================================
-// MODULE EXPORTS
-// ============================================================================
 
 module.exports = {
     bookTicket,
