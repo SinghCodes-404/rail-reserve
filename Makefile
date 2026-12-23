@@ -1,10 +1,11 @@
-.PHONY: help install core test dev seed clean
+.PHONY: help install core wasm test dev seed clean
 
 help:
 	@echo "make install   install the API and site packages"
 	@echo "make dev       build the engine, then run the API (3001) and the site (5173)"
 	@echo "make seed      fill the running train with demo passengers"
 	@echo "make test      run all tests"
+	@echo "make wasm      rebuild the engine for the online demo, needs Emscripten"
 	@echo "make clean     remove build output"
 
 install:
@@ -13,6 +14,9 @@ install:
 
 core:
 	$(MAKE) -C core
+
+wasm:
+	$(MAKE) -C core wasm
 
 test: core
 	$(MAKE) -C core test

@@ -1,5 +1,6 @@
 const { spawn } = require('child_process');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const readline = require('readline');
 
@@ -95,4 +96,16 @@ class Engine {
   }
 }
 
-module.exports = { Engine, EngineError };
+// Lends out an engine with an empty train, kept in a temporary folder.
+async function withSpareEngine(use) {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rail-reserve-demo-'));
+  const engine = new Engine({ dataDir });
+  try {
+    return await use(engine);
+  } finally {
+    await engine.stop();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+}
+
+module.exports = { Engine, EngineError, withSpareEngine };

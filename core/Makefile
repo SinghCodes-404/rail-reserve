@@ -5,7 +5,7 @@ CPPFLAGS += -Iinclude -MMD -MP
 SOURCES := $(wildcard src/*.cpp)
 OBJECTS := $(SOURCES:src/%.cpp=build/%.o)
 
-.PHONY: all run test clean
+.PHONY: all run test wasm clean
 
 all: bin/railway
 
@@ -32,6 +32,14 @@ run: bin/railway
 
 test: bin/tests
 	./bin/tests
+
+# The engine for the online demo. Needs Emscripten. The result is committed, so
+# that the site can be built without it.
+WASM := ../frontend/src/browser/engine.mjs
+wasm:
+	em++ $(CXXFLAGS) -Iinclude -o $(WASM) wasm.cpp $(SOURCES) \
+		-sMODULARIZE -sEXPORT_ES6 -sENVIRONMENT=web,node \
+		-sEXPORTED_FUNCTIONS=_railway_handle -sEXPORTED_RUNTIME_METHODS=ccall,FS
 
 clean:
 	rm -rf build bin

@@ -23,4 +23,16 @@ function demoPassengers() {
   });
 }
 
-module.exports = { demoPassengers };
+// Everything is queued in one go, so no other request can slip in between.
+async function fillTrain(engine) {
+  const replies = await Promise.all([
+    engine.send({ action: 'RESET' }),
+    ...demoPassengers().map((p) => engine.send({ action: 'BOOK', ...p })),
+    engine.send({ action: 'SUMMARY' }),
+  ]);
+  // Three tickets for the visitor: a berth, first in RAC and first waiting.
+  // Cancelling the first one moves the other two up.
+  return { summary: replies.at(-1), mine: [replies[12], replies[33], replies[51]] };
+}
+
+module.exports = { demoPassengers, fillTrain };

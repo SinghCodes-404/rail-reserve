@@ -5,10 +5,11 @@ const { rateLimit } = require('express-rate-limit');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const path = require('path');
-const { demoPassengers } = require('./demo');
-const { EngineError } = require('./engine');
+const { fillTrain } = require('./demo');
+const { EngineError, withSpareEngine } = require('./engine');
 const { playEvening } = require('./evening');
 const { InputError, parseBooking, parsePNR } = require('./validate');
+const { views } = require('./views');
 
 const production = process.env.NODE_ENV === 'production';
 
@@ -26,15 +27,7 @@ const limit = (max) => rateLimit({
 // impossible to turn back into a PNR.
 const secret = randomBytes(32);
 const idOf = (pnr) => createHmac('sha256', secret).update(pnr).digest('hex').slice(0, 12);
-const withId = (ticket) => ({ ...ticket, id: idOf(ticket.pnr) });
-const publicView = ({ pnr, age, gender, ...rest }) => (pnr ? { ...rest, gender, id: idOf(pnr) } : rest);
-
-const chartView = (chart) => ({
-  ...chart,
-  confirmed: chart.confirmed.map(publicView),
-  rac: chart.rac.map(publicView),
-  waitlist: chart.waitlist.map(publicView),
-});
+const { withId, publicView, chartView } = views(idOf);
 
 function createApp(engine) {
   const app = express();
@@ -82,23 +75,15 @@ function createApp(engine) {
     res.json(await engine.send({ action: 'RESET' }));
   }));
 
-  // Everything is queued in one go, so no other request can slip in between.
   app.post('/api/admin/demo', route(async (req, res) => {
-    const replies = await Promise.all([
-      engine.send({ action: 'RESET' }),
-      ...demoPassengers().map((p) => engine.send({ action: 'BOOK', ...p })),
-      engine.send({ action: 'SUMMARY' }),
-    ]);
-    // Three tickets for the visitor: a berth, first in RAC and first waiting.
-    // Cancelling the first one moves the other two up.
-    const mine = [replies[12], replies[33], replies[51]].map(withId);
-    res.json({ ...replies.at(-1), tickets: mine });
+    const { summary, mine } = await fillTrain(engine);
+    res.json({ ...summary, tickets: mine.map(withId) });
   }));
 
   // The same evening for every visitor, so it is played once and kept.
   let evening = null;
   app.get('/api/demo', route(async (req, res) => {
-    evening ??= playEvening(chartView).catch((err) => { evening = null; throw err; });
+    evening ??= withSpareEngine((spare) => playEvening(spare, chartView)).catch((err) => { evening = null; throw err; });
     const { steps, follow } = await evening;
     res.json({ steps, follow: follow.map(idOf) });
   }));

@@ -35,6 +35,8 @@ An array indexed by berth number would make berth access O(1). The linked list i
 
 ## The site
 
+**[Try it online](https://rail-reserve.vercel.app)**. The online version has no server: the same C++ engine, compiled to WebAssembly, runs in your browser. You get a train of your own, and your bookings stay in your browser. Its answers come from [desk.js](frontend/src/browser/desk.js), which shares its code with the API.
+
 "Watch a live demo" plays one evening at the station in about a minute: the train pulls in, people book, the queues form, three passengers cancel and the train leaves. The steps come from a second copy of the C++ engine ([evening.js](api/src/evening.js)), so real bookings are not touched.
 
 | Find a ticket | My bookings |
@@ -51,7 +53,7 @@ A PNR is enough to cancel a ticket, so the public chart never contains one. Pass
 React site  --HTTP-->  Express API  --JSON lines over stdin/stdout-->  C++ engine  -->  bookings.dat
 ```
 
-The API keeps one engine process running and sends it one command at a time, so replies cannot be mixed up. If the engine crashes or stops answering, the API starts it again and it reloads its bookings from the file. The file is replaced in one step after each change, so a crash cannot leave it half written.
+That is how it runs on your own computer. The API keeps one engine process running and sends it one command at a time, so replies cannot be mixed up. If the engine crashes or stops answering, the API starts it again and it reloads its bookings from the file. The file is replaced in one step after each change, so a crash cannot leave it half written.
 
 ## Run it
 
@@ -123,18 +125,20 @@ core/    C++ engine
   src/rac_manager.cpp        circular queue
   src/waitlist_manager.cpp   linear queue
   src/json_server.cpp        commands from the API
+  wasm.cpp                   the same commands for the online demo (`make wasm`)
 api/     Express API
   src/engine.js              runs the engine process
   src/app.js                 routes
 frontend/  React site
   src/store.jsx              chart, own tickets and the actions on them
   src/components/Coach.jsx   the train
+  src/browser/               the online demo without a server
 ```
 
 ## Limits
 
 - One coach on one date. There are no routes, fares, payments or user accounts.
-- There is no login, so anyone who can reach the API can cancel tickets or clear all bookings.
+- When you run it with the API, there is no login, so anyone who can reach the API can cancel tickets or clear all bookings.
 - Simplified from the real rules: Indian Railways has separate quotas and a different RAC seat count.
 
 ## Licence

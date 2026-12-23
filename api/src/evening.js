@@ -1,11 +1,7 @@
 // The live demo: one evening at the station, from the train pulling in to it
-// leaving. It runs on a booking engine of its own in a temporary folder, so it
+// leaving. It needs a booking engine of its own with an empty train, so it
 // never touches real bookings. Every step holds the chart the engine gave.
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
 const { demoPassengers } = require('./demo');
-const { Engine } = require('./engine');
 
 const LEADS = {
   zoya: { name: 'Zoya Khan', age: 27, gender: 'F', preference: 'UPPER', berthNumber: 18 },
@@ -15,18 +11,7 @@ const LEADS = {
   farah: { name: 'Farah Ali', age: 31, gender: 'F', preference: 'LOWER' },
 };
 
-async function playEvening(view) {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rail-reserve-demo-'));
-  const engine = new Engine({ dataDir });
-  try {
-    return await run(engine, view);
-  } finally {
-    await engine.stop();
-    fs.rmSync(dataDir, { recursive: true, force: true });
-  }
-}
-
-async function run(engine, view) {
+async function playEvening(engine, view) {
   const steps = [];
   const crowd = demoPassengers();
   let minute = 20 * 60 + 30;
