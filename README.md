@@ -35,7 +35,7 @@ An array indexed by berth number would make berth access O(1). The linked list i
 
 ## The site
 
-**[Try it online](https://rail-reserve.vercel.app)**. The online version has no server: the same C++ engine, compiled to WebAssembly, runs in your browser. You get a train of your own, and your bookings stay in your browser. Its answers come from [desk.js](frontend/src/browser/desk.js), which shares its code with the API.
+**[Try it online](https://rail-reserve-fawn.vercel.app)**. The online version has no server: the same C++ engine, compiled to WebAssembly, runs in your browser. You get a train of your own, and your bookings stay in your browser. Its answers come from [desk.js](frontend/src/browser/desk.js), which shares its code with the API.
 
 "Watch a live demo" plays one evening at the station in about a minute: the train pulls in, people book, the queues form, three passengers cancel and the train leaves. The steps come from a second copy of the C++ engine ([evening.js](api/src/evening.js)), so real bookings are not touched.
 
